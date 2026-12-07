@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>央行總裁一年任期｜貨幣銀行學闖關遊戲 Part II</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f4ef; --card:#fff; --ink:#1f2328; --muted:#6b6f76; --line:#e3e0d8;
+  --accent:#7a3b12; --accent-soft:#f8ede4; --good:#1f7a4d; --good-soft:#e5f4ec;
+  --warn:#b26a00; --warn-soft:#fdf1dc; --bad:#b3261e; --bad-soft:#fbe7e5; --blue:#1d4e89;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;line-height:1.65}
+.wrap{max-width:880px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+header h1{font-size:20px;margin:0}
+header .sub{color:var(--muted);font-size:13px}
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:14px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.kpi .k{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi.good .v{color:var(--good)} .kpi.warn .v{color:var(--warn)} .kpi.bad .v{color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px}
+.clock{display:inline-block;background:var(--accent);color:#fff;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700;margin-right:6px}
+.ch{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:1px 8px;font-size:12px;margin-left:6px}
+h2{font-size:19px;margin:6px 0 10px}
+h3{font-size:16px;margin:16px 0 8px}
+p{margin:8px 0}
+.muted{color:var(--muted);font-size:14px}
+.btn{appearance:none;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:10px;padding:10px 16px;font-size:15px;font-family:inherit;cursor:pointer;font-weight:500}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--accent)}
+.opts{display:grid;gap:10px;margin:12px 0}
+.opt{text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font-family:inherit;font-size:15px;color:var(--ink)}
+.opt:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+.opt b{display:block;margin-bottom:2px}
+.opt small{color:var(--muted)}
+.opt:disabled{opacity:.5;cursor:not-allowed;background:#fafafa}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.rates{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.rates .opt{text-align:center;padding:10px 6px}
+.rates .opt b{margin:0;font-size:16px}
+.calc{background:var(--accent-soft);border-radius:12px;padding:14px;margin:12px 0}
+.calc .lock{font-weight:700;color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=text],textarea{font-family:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+textarea{width:100%;min-height:90px}
+.reg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}
+.reg label{font-size:13px;color:var(--muted)}
+.reg input{width:100%;margin-top:2px}
+.who{font-size:13px;color:var(--muted)}
+.fb{margin-top:8px;font-size:14px}
+.fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+.hint{background:var(--warn-soft);border-left:3px solid var(--warn);padding:8px 10px;border-radius:6px;font-size:14px;margin-top:8px}
+.review{background:var(--good-soft);border-radius:10px;padding:14px 16px}
+.review h3{margin-top:0}
+.event{background:var(--bad-soft);border-radius:10px;padding:12px 14px;margin:10px 0}
+.info{background:#faf9f6;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.tw{background:#eef3fb;border-left:4px solid var(--blue);border-radius:8px;padding:12px 14px;margin:12px 0}
+.tw h4{margin:0 0 6px;font-size:15px;color:var(--blue)}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.status div{background:#faf9f6;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px}
+.bad{color:var(--bad);font-weight:700} .ok{color:var(--good);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl{overflow-x:auto}
+.tacct{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--ink);border-radius:4px;font-size:14px;margin:10px 0}
+.tacct>div{padding:8px 12px}
+.tacct>div:first-child{border-right:1.5px solid var(--ink)}
+.tacct .hd{font-weight:700;text-align:center;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:4px}
+.tacct .ln{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.ending{font-size:26px;font-weight:700;margin:4px 0}
+.progress{display:flex;gap:4px;margin-bottom:10px}
+.progress span{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.progress span.on{background:var(--accent)}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--bad);color:#fff;padding:10px 18px;border-radius:10px;font-weight:700;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:opacity .4s}
+.answer{background:#fff;border:1.5px solid var(--accent);border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px}
+.chart{width:100%;height:auto;display:block;margin:6px 0}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
+@media (max-width:560px){.rates{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🏛️ 央行總裁一年任期</h1>
+    <span class="sub">貨幣銀行學闖關遊戲 Part II｜貨幣政策、外匯干預、最後貸款者 <span id="who" class="who"></span></span>
+  </header>
+  <div id="dash" class="dash" style="display:none"></div>
+  <div id="main"></div>
+</div>
+
+<script>
+/* ======================================================================
+   MODEL：總體經濟模型與計分（純函式，不碰畫面；node 測試會直接載入這一段）
+   所有數字都是教學用的簡化假設，不是台灣經濟的估計值。
+   一期 = 一季。通膨率、產出缺口、利率單位都是「%」。
+   ====================================================================== */
+/*MODEL*/
+const M = {
+  piT:2,            // 通膨目標 2%
+  rStar:0,          // 中性實質利率（遊戲假設 0%）
+  rho:0.7,          // 產出缺口的持續性
+  a:0.45,           // 實質利率高於中性 1 個百分點 → 下一季產出缺口 −0.45
+  kappa:0.25,       // 產出缺口 1% → 通膨 +0.25 個百分點（菲利浦曲線）
+  pass:0.8, mortSp:0.5,   // 利率傳遞：存款、房貸利率 ≈ 0.8 × 隔夜利率（房貸再加 0.5）
+  wrongPen:2
+};
+/* 每次開始（含重玩）抽一組情境；不會連續抽到同一組。 */
+const SCENARIOS=[
+  {id:1, pi0:2.8, y0:1.2, i0:1.5,   inflow:200, fx:30.5, appr:6, oil:0.6, coll:40, hc:0.30, need:18, cdr:0.6},
+  {id:2, pi0:3.1, y0:1.0, i0:1.75,  inflow:150, fx:31,   appr:5, oil:0.5, coll:36, hc:0.25, need:20, cdr:0.5},
+  {id:3, pi0:2.6, y0:1.5, i0:1.375, inflow:250, fx:30,   appr:7, oil:0.7, coll:44, hc:0.35, need:22, cdr:0.7},
+  {id:4, pi0:3.0, y0:0.8, i0:1.625, inflow:180, fx:32,   appr:6, oil:0.8, coll:30, hc:0.20, need:16, cdr:0.4}
+];
+let P=Object.assign({},SCENARIOS[0]);
+const RATE_STEPS=[-0.25,-0.125,0,0.125,0.25,0.375,0.5,0.75];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+function newState(){
+  return {q:0, pi:P.pi0, y:P.y0, i:P.i0, lo:0, c:0.70, fs:100, twd:0, d:0, s:0, fwd:0,
+    hist:[{q:0, pi:P.pi0, y:P.y0, i:P.i0}], rates:[], dec:{}, flags:{}, notes:[], wrong:0, wrongLog:{}};
+}
+const expInfl = Z => Z.c*M.piT + (1-Z.c)*Z.pi;           // 預期通膨：公信力越高，越貼近目標
+const onRate  = Z => Z.i + Z.lo;                          // 隔夜拆款利率（市場上真正的資金價格）
+const realGap = Z => onRate(Z) - expInfl(Z) - M.rStar;    // 實質利率 − 中性實質利率
+const taylor  = Z => M.rStar + Z.pi + 0.5*(Z.pi-M.piT) + 0.5*Z.y;
+/* 一季過去：先用這季的利率決定產出，再由產出決定通膨。Z.d、Z.s 是這季累積的需求、供給衝擊。 */
+function step(Z){
+  const g=realGap(Z);
+  const y=M.rho*Z.y - M.a*g + Z.d;
+  const lam=0.6+0.3*(1-Z.c);                               // 公信力低 → 通膨比較黏、不容易回到目標
+  const pi=lam*Z.pi + (1-lam)*M.piT + M.kappa*y + Z.s;
+  Z.y=y; Z.pi=pi; Z.q++; Z.d=0; Z.s=0;
+  if(pi>3) Z.c-=0.05; else if(Math.abs(pi-M.piT)<=0.5) Z.c+=0.03;
+  Z.c=clamp(Z.c,0.2,0.95);
+  Z.hist.push({q:Z.q, pi, y, i:Z.i});
+}
+/* ── 各季決策的效果 ── */
+function applyRate(Z,dr){ Z.i=Math.round((Z.i+dr)*1000)/1000; Z.rates.push(Z.i); Z.dec["r"+(Z.q+1)]=dr; }
+function applyHouse(Z,ch){            // 第 1 季：選擇性信用管制
+  Z.dec.h=ch; Z.d+=0.4;               // 景氣過熱的需求衝擊
+  if(ch==="A"){ Z.d+=0.25; Z.fs-=12; }
+  if(ch==="B"){ Z.d+=0.05; Z.fs-=2; }
+  if(ch==="C"){ Z.d-=0.3; Z.fs-=6; Z.c-=0.10; }
+}
+function fxAppr(ch){ return ch==="A"?P.appr : ch==="B"?P.appr/2 : 0; }
+function applyFX(Z,ch){               // 第 2 季：熱錢流入
+  Z.dec.fx=ch; const ap=fxAppr(ch); Z.twd+=ap;
+  Z.d-=0.12*ap; Z.s-=0.08*ap;         // 升值：出口變差、進口物價下降
+  if(ch==="A") Z.fs-=5;               // 匯率短期劇烈波動
+  if(ch==="D"){ Z.lo=-0.5; Z.fs-=12; Z.flags.flood=true; }   // 沒有沖銷：資金浮濫，隔夜利率跌破政策利率
+}
+function applyBanks(Z,b1,b2){         // 第 3 季：最後貸款者
+  Z.dec.b1=b1; Z.dec.b2=b2; Z.d-=0.3; // 擠兌造成的信用緊縮
+  if(b1==="R"){ Z.d-=1.0; Z.fs-=30; Z.flags.contagion=true; }
+  if(b1==="L"){ Z.fs-=10; Z.c-=0.03; }
+  if(b2==="R"){ Z.d-=0.2; Z.fs-=5; }
+  if(b2==="L"){ Z.fs-=15; Z.c-=0.05; Z.flags.mh=true; }
+  if(b2==="B"){ Z.fs-=20; Z.c-=0.08; Z.flags.mh=true; }
+}
+function applyOil(Z){ Z.d-=0.3; Z.s+=P.oil; }
+function applyGuide(Z,ch){            // 第 4 季：記者會的前瞻指引
+  Z.dec.g=ch;
+  if(ch==="A") Z.c+=0.05;
+  if(ch==="C") Z.c-=0.04;
+  if(ch==="B"){ Z.c-=0.10; Z.fwd=0.3; Z.flags.promise=true; }
+  Z.c=clamp(Z.c,0.2,0.95);
+}
+/* 期末預測：政策利率維持在你最後的水準，再往後看四季。 */
+function project(Z){
+  for(let k=0;k<4;k++){
+    if(k===0) Z.d+=Z.fwd;
+    step(Z);
+    if(Z.flags.promise && Z.pi>2.5 && !Z.flags.broke){ Z.flags.broke=true; Z.c=clamp(Z.c-0.10,0.2,0.95); }
+  }
+}
+function lossOf(Z){ return Z.hist.slice(1).reduce((a,h)=>a+(h.pi-M.piT)**2+0.5*h.y**2,0); }
+const L_LO=2.8, L_HI=10;
+function scoreParts(Z){
+  const L=lossOf(Z);
+  const macro=Math.round(40*clamp((L_HI-L)/(L_HI-L_LO),0,1));
+  const fin=Math.round(20*clamp((Z.fs-60)/30,0,1));
+  const cred=Math.round(20*clamp((Z.c-0.45)/0.4,0,1));
+  const con=Math.max(0,20-Z.wrong*M.wrongPen);
+  return {L,macro,fin,cred,con,total:macro+fin+cred+con};
+}
+function endingKey(Z,X){
+  const h=Z.hist.slice(1), late=h.slice(4);
+  const piLate=late.reduce((a,x)=>a+x.pi,0)/late.length, yAvg=h.reduce((a,x)=>a+x.y,0)/h.length;
+  const yMin=Math.min(...h.map(x=>x.y));
+  if(Z.flags.contagion) return "F";
+  if(Z.flags.mh) return "M";
+  if(Z.flags.flood) return "X";
+  if(piLate>3 || h[h.length-1].pi>3) return "I";
+  if(yMin<-1.5 || yAvg<-0.8) return "R";
+  if(Z.flags.promise) return "P";
+  if(X.macro>=30 && X.fin>=18 && X.cred>=15) return "G";
+  return "S";
+}
+/*END MODEL*/
+
+/* ===================== 小工具 ===================== */
+const $ = id => document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f1=x=>(Math.round(x*10)/10).toFixed(1), f2=x=>(Math.round(x*100)/100).toFixed(2);
+const r3=x=>+(Math.round(x*1000)/1000).toFixed(3);              // 1.375 → 1.375；2 → 2
+const pc=x=>r3(x)+"%";
+const sg=x=>(x>0?"+":x<0?"−":"±")+r3(Math.abs(x));
+const bp=dr=>dr===0?"不變":(dr>0?"升息 ":"降息 ")+Math.round(Math.abs(dr)*1000)/10+" 個基點";
+const comma=x=>Math.round(x).toLocaleString("en-US");
+let S, ME=null, lastScen=0;
+const LS_KEY="cbgov-me";
+function pickScenario(){
+  const pool=SCENARIOS.filter(x=>x.id!==lastScen), sc=pool[Math.floor(Math.random()*pool.length)];
+  lastScen=sc.id; P=Object.assign({},sc); return sc;
+}
+
+/* ===================== 儀表板 ===================== */
+function dash(){
+  const d=$("dash"); d.style.display="grid";
+  const k=(name,val,cls)=>`<div class="kpi ${cls||""}"><div class="k">${name}</div><div class="v">${val}</div></div>`;
+  const dev=Math.abs(S.pi-M.piT);
+  d.innerHTML=
+    k("政策利率", pc(S.i)) +
+    k("隔夜拆款利率", pc(onRate(S)), S.lo<0?"bad":"") +
+    k("通膨率", f1(S.pi)+"%", dev>1?"bad":dev>0.5?"warn":"good") +
+    k("產出缺口", (S.y>=0?"+":"")+f1(S.y)+"%", Math.abs(S.y)>1.2?"bad":Math.abs(S.y)>0.6?"warn":"good") +
+    k("新台幣升值", S.twd?f1(S.twd)+"%":"0") +
+    k("公信力", Math.round(S.c*100), S.c<0.5?"bad":S.c<0.65?"warn":"good") +
+    k("金融穩定", Math.round(S.fs), S.fs<70?"bad":S.fs<88?"warn":"good") +
+    k("觀念題扣分", S.wrong?"−"+S.wrong*M.wrongPen:"0", S.wrong?"bad":"");
+}
+const NSTEP=5;
+function progress(n){ return `<div class="progress">${Array.from({length:NSTEP},(_,i)=>`<span class="${i<n?"on":""}"></span>`).join("")}</div>`; }
+function head(n,time,title,tag){ return `${progress(n)}<span class="clock">${time}</span><b>第 ${n} 次理監事會｜${title}</b><span class="ch">${tag}</span>`; }
+function nextBtn(fn,label){ return `<p style="margin-top:14px"><button class="btn" onclick="${fn}()">${label||"下一季 →"}</button></p>`; }
+
+/* ===================== 解鎖題（與 Part I 相同規則） ===================== */
+let calcCfg=null, calcTries=0;
+function calcBox(q, ans, tol, hints, onPass, unit, label){
+  calcCfg={ans,tol,hints,onPass,label}; calcTries=0;
+  return `<div class="calc"><div class="lock">🔒 解鎖計算題</div><p>${q}</p>
+    <div class="row"><input type="text" inputmode="decimal" id="cIn" placeholder="輸入答案" style="width:130px">
+    <span class="muted">${unit||""}</span><button class="btn" onclick="checkCalc()">確認</button></div>
+    <div id="cFb" class="fb"></div></div>`;
+}
+function penalize(label){
+  S.wrong++; S.wrongLog[label]=(S.wrongLog[label]||0)+1; dash();
+  let t=$("toast"); if(!t){t=document.createElement("div");t.id="toast";t.className="toast";document.body.appendChild(t);}
+  t.textContent=`❌ 答錯，扣 ${M.wrongPen} 分（觀念題累計 −${S.wrong*M.wrongPen}）`;
+  t.style.opacity=1; clearTimeout(window._tt); window._tt=setTimeout(()=>t.style.opacity=0,2200);
+}
+function checkCalc(){
+  const v=parseFloat($("cIn").value.trim().replace(/[−－]/g,"-").replace(/,/g,""));
+  if(isNaN(v)){ $("cFb").className="fb no"; $("cFb").textContent="請輸入數字"; return; }
+  if(Math.abs(v-calcCfg.ans)<=calcCfg.tol){
+    $("cFb").className="fb ok"; $("cFb").textContent="✅ 正確！決策已解鎖。";
+    $("cIn").disabled=true; setTimeout(calcCfg.onPass,450);
+  } else {
+    calcTries++; penalize(calcCfg.label);
+    const h=calcCfg.hints[Math.min(calcTries-1,calcCfg.hints.length-1)];
+    $("cFb").className="fb no";
+    if(calcTries>=3){
+      $("cIn").disabled=true;
+      $("cFb").innerHTML=`❌ 第 ${calcTries} 次答錯，<b>本題扣 ${calcTries*M.wrongPen} 分</b>。<div class="answer">📖 正確答案：<b>${Math.round(calcCfg.ans*100)/100}</b><br>解法：${calcCfg.hints[calcCfg.hints.length-1]}</div>
+        <p><button class="btn" onclick="calcCfg.onPass()">看懂了，繼續 →</button></p>`;
+    } else {
+      $("cFb").innerHTML=`❌ 再想想（第 ${calcTries} 次答錯，<b>扣 ${M.wrongPen} 分</b>；答錯 3 次會顯示答案）<div class="hint">💡 ${h}</div>`;
+    }
+  }
+}
+let mcCfg=null;
+function mcBox(q, opts, correct, okMsg, hint, onPass, label){
+  mcCfg={correct,okMsg,hint,onPass,label};
+  return `<div class="calc"><div class="lock">🔒 解鎖概念題</div><p>${q}</p>
+    <div class="opts" id="mc">${opts.map((o,i)=>`<button class="opt" onclick="mcPick(${i})">${o}</button>`).join("")}</div>
+    <div id="mcFb" class="fb"></div></div>`;
+}
+function mcPick(i){
+  const btns=document.querySelectorAll("#mc .opt");
+  if(i===mcCfg.correct){
+    $("mcFb").className="fb ok"; $("mcFb").textContent="✅ "+mcCfg.okMsg;
+    btns.forEach(b=>b.disabled=true); setTimeout(mcCfg.onPass,450);
+  } else {
+    btns[i].disabled=true; penalize(mcCfg.label);
+    $("mcFb").className="fb no"; $("mcFb").innerHTML=`❌ 再想想（<b>扣 ${M.wrongPen} 分</b>）<div class="hint">💡 ${mcCfg.hint}</div>`;
+  }
+}
+
+/* ===================== 利率決策（每一季都有） ===================== */
+let rateNext=null;
+function rateBox(areaId, next, note){
+  rateNext=next;
+  const pe=expInfl(S), tr=taylor(S);
+  $(areaId).innerHTML=`<h3>🎯 決策：政策利率（重貼現率）要怎麼調？</h3>
+    <div class="info">目前政策利率 <b>${pc(S.i)}</b>｜隔夜拆款利率 <b>${pc(onRate(S))}</b>｜通膨率 <b>${f1(S.pi)}%</b>｜預期通膨 <b>${f1(pe)}%</b>｜產出缺口 <b>${(S.y>=0?"+":"")+f1(S.y)}%</b><br>
+    實質利率 ≈ 隔夜拆款利率 − 預期通膨 ＝ <b>${f1(onRate(S)-pe)}%</b>（中性實質利率假設為 ${M.rStar}%）｜泰勒法則參考值 <b>${f1(tr)}%</b>
+    ${note?`<br><span class="muted">${note}</span>`:""}</div>
+    <p class="muted">台灣央行近年多以 12.5 個基點（0.125 個百分點）為單位調整。利率對產出的影響大約一季後出現，對通膨的影響要再晚一點。</p>
+    <div class="rates">${RATE_STEPS.map(dr=>`<button class="opt" onclick="pickRate(${dr})"><b>${dr>0?"+":""}${r3(dr)}</b><small>${dr===0?"維持不變":"→ "+pc(S.i+dr)}</small></button>`).join("")}</div>`;
+}
+function pickRate(dr){
+  applyRate(S,dr);
+  S.notes.push(`第 ${S.q+1} 季 政策利率${bp(dr)}，調整後 ${pc(S.i)}`);
+  dash(); rateNext();
+}
+function marketTbl(before){
+  const row=(a,b,c)=>`<tr><td>${a}</td><td class="n">${b}</td><td class="n">${c}</td></tr>`;
+  const o0=before.i+before.lo, o1=onRate(S);
+  return `<div class="tbl"><table><tr><th></th><th class="n">這季開會前</th><th class="n">一季後</th></tr>
+    ${row("政策利率",pc(before.i),pc(S.i))}
+    ${row("隔夜拆款利率",pc(o0),pc(o1))}
+    ${row("一年期定存利率（約 0.8 × 隔夜利率）",f2(M.pass*o0)+"%",f2(M.pass*o1)+"%")}
+    ${row("新承作房貸利率（約 0.8 × 隔夜利率 + 0.5）",f2(M.pass*o0+M.mortSp)+"%",f2(M.pass*o1+M.mortSp)+"%")}
+    ${row("<b>通膨率</b>（目標 2%）",f1(before.pi)+"%","<b>"+f1(S.pi)+"%</b>")}
+    ${row("<b>產出缺口</b>",(before.y>=0?"+":"")+f1(before.y)+"%","<b>"+(S.y>=0?"+":"")+f1(S.y)+"%</b>")}
+    ${row("公信力",Math.round(before.c*100),Math.round(S.c*100))}</table></div>`;
+}
+const snap=()=>({i:S.i,lo:S.lo,pi:S.pi,y:S.y,c:S.c});
+
+/* ===================== 開場＋登記 ===================== */
+function intro(){
+  $("dash").style.display="none";
+  let saved={}; try{ saved=JSON.parse(localStorage.getItem(LS_KEY)||"{}"); }catch(e){}
+  $("main").innerHTML=`<div class="card">
+    <h2>歡迎上任，總裁！</h2>
+    <p>在 Part I，你是學府商業銀行的行長，央行是那個會升息、會在擠兌時借你錢的「另一邊」。現在換你坐到那一邊：你是<b>中央銀行總裁</b>，任期一年，要主持<b>四次理監事會</b>（每季一次）。</p>
+    <p>央行的法定目標是<b>促進金融穩定、健全銀行業務、維護對內及對外幣值的穩定</b>（物價與匯率），並在上述目標範圍內協助經濟發展。這些目標常常互相衝突，你要在其中取捨。</p>
+    <p>每一季的流程：<b>📰 情境 → 🔒 解鎖題 → 🎯 決策 → 📋 老師講評</b></p>
+    <ul class="muted">
+      <li>解鎖題答對才能做決策。<b>每答錯一次扣 2 分</b>，答錯會給提示；計算題答錯 3 次會顯示答案。</li>
+      <li>每一季都要決定<b>政策利率</b>，另外還有一個當季的重大決策：房市、熱錢、銀行擠兌、油價。</li>
+      <li><b>利率有時間落後</b>：這季的決定，下一季才看得到效果。任期結束後，遊戲會再往後預測四季，看你留下的經濟長什麼樣子。</li>
+      <li>分數：<b>物價與景氣 40</b>（通膨離 2% 多遠、產出缺口多大）＋<b>金融穩定 20</b>＋<b>央行公信力 20</b>＋<b>觀念題 20</b>。</li>
+      <li><b>遊戲沒有運氣成分</b>：同一組數字下，同樣的決定一定得到同樣的結果。每次開始（包括重玩）數字會換一組。</li>
+      <li>結算後寫下一個問題，按「送出成績」。<b>可以重玩，老師以你的最高分為準。</b></li>
+    </ul>
+    <h3>請登記</h3>
+    <div class="reg">
+      <label>系級<input type="text" id="rDept" placeholder="例如 財金三" value="${esc(saved.dept)}"></label>
+      <label>學號<input type="text" id="rSid" placeholder="例如 B12345678" value="${esc(saved.sid)}"></label>
+      <label>姓名<input type="text" id="rName" placeholder="王小明" value="${esc(saved.name)}"></label>
+    </div>
+    <p><button class="btn" id="goBtn" onclick="start()">就任 →</button></p>
+    <div id="sidFb" class="fb no"></div>
+  </div>`;
+}
+async function start(){
+  const dept=$("rDept").value.trim(), sid=$("rSid").value.trim(), name=$("rName").value.trim();
+  if(!dept||!sid||!name){ $("sidFb").textContent="請填寫系級、學號、姓名"; return; }
+  $("goBtn").disabled=true; $("sidFb").textContent="";
+  try{
+    const res=await fetch("/api/cbgov/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dept,sid,name,confirm:window._nameOK===sid+"|"+name})});
+    const d=await res.json();
+    if(!res.ok){ $("sidFb").textContent=typeof d.detail==="string"?d.detail:"登記失敗，請再試一次"; $("goBtn").disabled=false; return; }
+    if(d.name_hint && window._nameOK!==sid+"|"+name){
+      $("sidFb").innerHTML=`⚠️ 這個學號之前登記的姓名是「${esc(d.name_hint)}」，跟你輸入的不一樣。請確認學號沒有打錯：成績只認學號，繼續的話會記在這個學號下。
+        <p><button class="btn ghost" onclick="window._nameOK=$('rSid').value.trim()+'|'+$('rName').value.trim();start()">學號沒錯，是我，繼續 →</button></p>`;
+      $("goBtn").disabled=false; return;
+    }
+    ME={dept, sid:d.sid, name};
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(ME)); }catch(e){}
+    const best=d.record&&d.record.best;
+    $("who").textContent=`｜${ME.dept} ${ME.sid} ${ME.name}`+(best?`｜目前最高分 ${best.score}`:"");
+    Q1();
+  }catch(e){
+    $("sidFb").textContent="連不上伺服器，請檢查網路後再試一次"; $("goBtn").disabled=false;
+  }
+}
+
+/* ===================== 第 1 季：景氣過熱（泰勒法則、選擇性信用管制） ===================== */
+function Q1(){
+  pickScenario(); S=newState(); S._b=snap(); dash(); window.scrollTo(0,0);
+  S.notes.push(`情境 ${P.id}：期初通膨 ${P.pi0}%、產出缺口 +${P.y0}%、政策利率 ${P.i0}%、熱錢 ${P.inflow} 億美元、油價衝擊 +${P.oil}`);
+  $("main").innerHTML=`<div class="card">${head(1,"3 月","景氣過熱","貨幣政策策略")}
+    <div class="event">📈 <b>經濟情勢：</b>出口接單暢旺，就是 Part I 學府銀行那兩個「好年」。CPI 年增率來到 <b>${P.pi0}%</b>，高於 2% 的目標；產出缺口 <b>+${P.y0}%</b>（經濟跑得比潛在產出快）。六都房價一年漲了一成，媒體開始討論「打房」。<br>
+    目前政策利率 <b>${pc(P.i0)}</b>。</div>
+    <div class="info"><b>泰勒法則（Taylor rule）</b>是評估利率高低常用的參考：<br>
+    建議利率 ＝ 中性實質利率 ＋ 通膨率 ＋ 0.5 ×（通膨率 − 目標通膨）＋ 0.5 × 產出缺口<br>
+    <span class="muted">本遊戲假設中性實質利率為 ${M.rStar}%，目標通膨 2%。</span></div>
+    ${calcBox(`依泰勒法則，現在的政策利率應該是多少？（%，四捨五入到小數第 2 位）`, Math.round(taylor(S)*100)/100, 0.02,
+      ["把通膨率、產出缺口代進公式；注意「通膨率」本身也要加一次。",
+       `= ${M.rStar} + ${P.pi0} + 0.5 × (${P.pi0} − 2) + 0.5 × ${P.y0}`], ()=>rateBox("q1r",Q1house,"泰勒法則算的是「應該到哪裡」；要一次到位，還是分幾次慢慢升，由你決定。"), "%", "泰勒法則")}
+    <div id="q1r"></div><div id="q1h"></div></div>`;
+}
+function Q1house(){
+  $("q1r").innerHTML=`<p>✅ 本季政策利率：<b>${pc(S.i)}</b>（${bp(S.dec.r1)}）</p>`;
+  $("q1h").innerHTML=`<h3>房市怎麼辦？</h3>
+    ${mcBox("房價漲得特別快，但其他物價沒有漲那麼多。為什麼央行常用「選擇性信用管制」處理房市，而不是只靠升息？",
+      ["選擇性信用管制可以直接壓低所有商品的價格",
+       "它只針對特定貸款（例如第二戶以上、法人購屋），對其他產業和借款人的衝擊比較小",
+       "升息對房市完全沒有影響",
+       "法律禁止央行為了房市升息"], 1,
+      "正確！利率是「全面性」的工具，會影響所有借款人；選擇性信用管制是「針對性」工具，可以瞄準炒房的資金。",
+      "想想看：利率一動，影響的是誰？只有買房的人嗎？", Q1houseDec, "選擇性信用管制")}
+    <div id="q1hd"></div>`;
+}
+function Q1houseDec(){
+  $("q1hd").innerHTML=`<h3>🎯 決策：要不要祭出選擇性信用管制？</h3><div class="opts">
+    <button class="opt" onclick="Q1do('A')"><b>A. 不管制，交給利率和市場</b><small>不干預個別市場，但炒房資金會繼續推升房價與銀行的不動產放款集中度</small></button>
+    <button class="opt" onclick="Q1do('B')"><b>B. 針對性管制：第二戶以上購屋貸款、法人購屋貸款降低成數上限，且不得有寬限期</b><small>瞄準投資需求，首購族不受影響</small></button>
+    <button class="opt" onclick="Q1do('C')"><b>C. 全面管制：所有購屋貸款成數上限 5 成</b><small>房市一定降溫，但首購族和自住換屋也被打到</small></button></div>`;
+}
+function Q1do(ch){
+  const b=S._b; applyHouse(S,ch); step(S); S._b=snap(); dash(); window.scrollTo(0,0);
+  S.notes.push("第 1 季 房市："+{A:"不管制",B:"針對性選擇性信用管制",C:"全面限貸 5 成"}[ch]);
+  const t={A:"你決定不干預房市。房價續漲，銀行的不動產放款比重越來越高。",
+    B:"你宣布針對第二戶以上與法人購屋的信用管制。投資客開始觀望，首購族不受影響。",
+    C:"你宣布所有購屋貸款成數上限 5 成。房市立刻降溫，但首購族抱怨「打房打到自住客」，立委要求你到國會說明。"}[ch];
+  $("main").innerHTML=`<div class="card">${head(1,"3 月 → 6 月","景氣過熱","貨幣政策策略")}
+    <p>${t}</p>
+    <h3>一季後的經濟</h3>${marketTbl(b)}
+    <div class="review"><h3>📋 老師講評：泰勒法則、利率平滑、利率傳遞</h3>
+    <p><b>泰勒法則</b>的直覺：通膨每比目標高 1 個百分點，名目利率要升<b>超過</b> 1 個百分點（1.5），實質利率才會真的上升、壓抑需求。這叫<b>泰勒原則</b>。如果只升 1 個百分點以下，實質利率反而下降，通膨會越來越高。</p>
+    <p>真實的央行很少一次調到泰勒法則的數字，而是<b>分幾次、慢慢調</b>（利率平滑，interest rate smoothing）：一方面經濟數據有不確定性，一方面怕一次大動作嚇壞金融市場。代價是，調得太慢，通膨可能先跑掉。</p>
+    <p><b>利率傳遞</b>：央行直接控制的是政策利率，真正影響借款人的是銀行的存放款利率。上表假設傳遞係數 0.8：隔夜利率上升 1 個百分點，存款、房貸利率大約上升 0.8 個百分點。傳遞越不完全，貨幣政策越使不上力。</p>
+    <p><b>選擇性信用管制</b>是「總體審慎」工具：管的是特定市場的槓桿，不是整體物價。${ch==="B"?"你選了針對性的做法，這和台灣央行 2020 年底起多次調整的選擇性信用管制方向一致。":ch==="C"?"全面限貸雖然有效，但打到了沒有炒房的人，這是工具不夠「精準」的代價（公信力下降）。":"不管制的代價，會出現在金融穩定：銀行放款越集中在不動產，房市反轉時越危險（想想 Part I 的大興建設）。"}</p></div>
+    <div class="tw"><h4>📍 台灣案例：低利率與房價（《致富的特權》的論點）</h4>
+    <p>陳旭昇、李怡庭、吳聰敏、陳虹宇四人在 2021 年出版《致富的特權：20 年來我們為央行政策付出的代價》，認為央行<b>長期維持低利率</b>，是台灣房價大漲的重要推手之一；低利率讓有資產的人越來越富，靠薪水存錢的年輕人越來越難買房。書名的「特權」，指的就是政策讓某些人受益、另一些人付出代價。</p>
+    <p>這本書由當時的央行副總裁陳南光寫推薦序，出版後引發激烈論戰。也有人認為，房價還受到稅制、土地供給、資金回流等因素影響，不能都算在利率頭上。</p>
+    <p class="muted">想一想：如果通膨不高、景氣普通，央行該不該為了房價升息？這正是「利率是全面性工具」的兩難。</p></div>
+    ${nextBtn("Q2")}</div>`;
+}
+
+/* ===================== 第 2 季：熱錢流入（外匯干預與沖銷） ===================== */
+function Q2(){
+  S._b=snap();
+  const buy=P.inflow/2, tw=buy*P.fx, cd=Math.round(P.cdr*tw), ans=Math.round(tw-cd);
+  window.scrollTo(0,0);
+  $("main").innerHTML=`<div class="card">${head(2,"6 月","熱錢湧入","外匯干預與沖銷")}
+    <div class="event">💵 <b>外資大舉匯入：</b>這一季外資淨匯入約 <b>${P.inflow} 億美元</b>，買台股、也賭新台幣升值。匯市美元供給大增，如果央行不進場，新台幣可能一季升值約 <b>${P.appr}%</b>。出口商打電話到央行抗議，壽險業也擔心海外資產的匯兌損失。</div>
+    <div class="info"><b>央行進場買美元時，資產負債表怎麼變？</b><br>
+    央行買入美元 → 資產端「國外資產」增加；付出新台幣給銀行 → 負債端「銀行存放央行的準備金」增加，<b>準備貨幣（強力貨幣）跟著增加</b>。<br>
+    如果不想讓這些新台幣在市場上氾濫，央行可以發行<b>定存單</b>把錢收回來：負債端「準備金」減少、「央行定存單」增加。這就叫<b>沖銷</b>（sterilization）。</div>
+    ${calcBox(`上週央行買入 ${buy} 億美元（匯率 ${P.fx}），同時發行 ${comma(cd)} 億元新台幣的定存單。準備貨幣淨增加多少億元新台幣？（四捨五入到整數）`, ans, 1,
+      ["先把買入的美元換算成新台幣，再扣掉被定存單收回的部分。",
+       `= ${buy} × ${P.fx} − ${comma(cd)} = ${comma(tw)} − ${comma(cd)}`], Q2tacct, "億元", "外匯干預 T 帳戶")}
+    <div id="q2t"></div><div id="q2d"></div><div id="q2r"></div></div>`;
+  S._q2={buy,tw,cd};
+}
+function Q2tacct(){
+  const {buy,tw,cd}=S._q2, ln=(a,b)=>`<div class="ln"><span>${a}</span><span>${b}</span></div>`;
+  $("q2t").innerHTML=`<div class="tacct"><div><div class="hd">央行資產</div>${ln("國外資產（買入 "+buy+" 億美元）","+"+comma(tw))}</div>
+    <div><div class="hd">央行負債</div>${ln("準備金（準備貨幣）","+"+comma(tw-cd))}${ln("央行定存單","+"+comma(cd))}</div></div>`;
+  $("q2d").innerHTML=`<h3>🎯 決策：這一季的熱錢，你要怎麼處理？</h3><div class="opts">
+    <button class="opt" onclick="Q2do('A')"><b>A. 不干預，讓新台幣升值（約 ${P.appr}%）</b><small>進口物價下降、有助壓通膨；但出口商受傷，匯率短期大幅波動</small></button>
+    <button class="opt" onclick="Q2do('B')"><b>B. 平穩匯率：買進一半熱錢，並全額發行定存單沖銷（升值約 ${f1(P.appr/2)}%）</b><small>讓匯率「動態穩定」、慢慢調整；外匯存底與定存單餘額增加</small></button>
+    <button class="opt" onclick="Q2do('C')"><b>C. 守住匯率：熱錢全部買下，並全額沖銷（不升值）</b><small>出口商最開心；外匯存底大增，定存單也大增；美國可能關切匯率操縱</small></button>
+    <button class="opt" onclick="Q2do('D')"><b>D. 守住匯率：熱錢全部買下，但不沖銷（不升值）</b><small>不用付定存單利息，但新台幣資金會在市場上氾濫</small></button></div>`;
+}
+function Q2do(ch){
+  applyFX(S,ch);
+  S.notes.push("第 2 季 熱錢："+{A:"不干預，新台幣升值",B:"買一半並沖銷",C:"全部買下並沖銷",D:"全部買下、不沖銷"}[ch]);
+  dash();
+  $("q2d").innerHTML=`<p>✅ 你的選擇：<b>${{A:"不干預",B:"平穩匯率＋沖銷",C:"守住匯率＋全額沖銷",D:"守住匯率、不沖銷"}[ch]}</b>${ch==="D"?`。<span class="bad">銀行手上的準備金大增，隔夜拆款利率跌到比政策利率低 0.5 個百分點。</span>`:""}</p>`;
+  rateBox("q2r",Q2review, ch==="D"?"注意：沒有沖銷的資金讓隔夜利率掉到政策利率以下，你調的政策利率，市場不一定照走。":"");
+}
+function Q2review(){
+  const b=S._b; step(S); dash(); window.scrollTo(0,0);
+  const ch=S.dec.fx;
+  $("main").innerHTML=`<div class="card">${head(2,"6 月 → 9 月","熱錢湧入","外匯干預與沖銷")}
+    <h3>一季後的經濟</h3>${marketTbl(b)}
+    <div class="review"><h3>📋 老師講評：不可能的三位一體與沖銷</h3>
+    <p><b>不可能的三位一體</b>：資本自由移動、固定（或管理）匯率、獨立的貨幣政策，三者只能同時擁有兩個。台灣資本大致自由移動，央行又想讓匯率穩定，就得靠<b>沖銷</b>把干預放出去的新台幣收回來，才能守住利率。</p>
+    <p>${ch==="D"?"你沒有沖銷，結果就是隔夜利率跌破政策利率：<b>你宣布的利率，市場不聽了</b>。資金氾濫會推升資產價格，金融穩定也變差。":ch==="C"?"你全額沖銷，守住了利率；但熱錢一直來，你就得一直買、一直發定存單。外匯存底與定存單越疊越高，定存單的利息也是央行的成本。":ch==="B"?"你讓匯率慢慢升、同時沖銷，這接近台灣央行一貫的說法：<b>匯率原則上由市場決定，但當季節性或短期資金大量進出、導致匯率過度波動時，央行會進場維持「動態穩定」</b>。":"你讓新台幣升值，進口物價下降，對壓抑通膨有幫助；代價是出口商短期受傷、匯率大幅波動。"}</p>
+    <p><b>升值也是一種緊縮</b>：在這個遊戲裡，新台幣升值 1%，大約讓產出缺口減少 0.12 個百分點、通膨減少 0.08 個百分點（進口物價下降）。所以通膨高的時候，擋住升值等於自己抵銷了一部分升息的效果。</p></div>
+    <div class="tw"><h4>📍 台灣案例：誰從弱勢新台幣得利？（《致富的特權》的論點）</h4>
+    <p>《致富的特權》批評彭淮南總裁任內（1998–2018）的匯率政策「<b>阻升不阻貶</b>」：熱錢進來時央行進場買美元、擋住升值，熱錢出去時則讓新台幣貶值。作者認為，長期偏弱的新台幣等於<b>補貼出口商</b>，由進口商、消費者、出國旅行的人買單，也讓企業少了升級的壓力；而擋升值放出去的新台幣，加上低利率，又流向房市。</p>
+    <p>擋升值的代價還包括：外匯存底與定存單餘額不斷累積；台灣也多次被列入美國財政部匯率報告的觀察名單。央行則強調，台灣是小型開放經濟，短期資本進出很大，<b>維持匯率動態穩定</b>是為了避免熱錢造成的劇烈波動。</p>
+    <p class="muted">想一想：你剛才的選擇，讓哪些人得利、哪些人付出代價？這就是「致富的特權」這個書名想問的問題。</p></div>
+    ${nextBtn("Q3")}</div>`;
+}
+
+/* ===================== 第 3 季：擠兌（最後貸款者） ===================== */
+function Q3(){
+  window.scrollTo(0,0); S._b=snap();
+  const cap=Math.round(P.coll*(1-P.hc)*100)/100;
+  $("main").innerHTML=`<div class="card">${head(3,"9 月","銀行擠兌","最後貸款者")}
+    <div class="event">🏃 <b>金融市場出事了：</b>一家銀行的核心系統被駭、消息見報，存款人開始排隊提款，恐慌擴散到其他銀行。兩家銀行的董事長同一天打電話給你，請求緊急融通。</div>
+    <div class="tbl"><table>
+      <tr><th></th><th>學府商業銀行（Part I 的那一家）</th><th>金雞銀行</th></tr>
+      <tr><td>資本適足率</td><td class="ok">11.2%（高於 10.5% 門檻）</td><td class="bad">1.5%（資本嚴重不足）</td></tr>
+      <tr><td>問題出在哪裡</td><td>存款被提領，手上現金不夠，但資產品質良好</td><td>過去兩年大量承作高風險放款，壞帳吃光了資本；淨值以市價計算已經是負的</td></tr>
+      <tr><td>需要融通</td><td>${P.need} 億元</td><td>30 億元</td></tr>
+      <tr><td>可提供的擔保品</td><td>優質房貸 ${P.coll} 億元</td><td>已逾期的建商貸款，價值難以估計</td></tr>
+    </table></div>
+    ${calcBox(`央行接受學府銀行以 ${P.coll} 億元的房貸作擔保，擔保品折扣（haircut）${Math.round(P.hc*100)}%。央行最多可以借學府銀行多少億元？（四捨五入到小數第 1 位）`, cap, 0.05,
+      ["擔保品折扣：擔保品價值先打折，打折後的金額才是能借的上限。",
+       `= ${P.coll} × (1 − ${Math.round(P.hc*100)}%)`], Q3mc, "億元", "擔保品折扣")}
+    <div id="q3m"></div><div id="q3d"></div><div id="q3r"></div></div>`;
+}
+function Q3mc(){
+  $("q3m").innerHTML=mcBox("十九世紀的白芝浩（Walter Bagehot）提出了最後貸款者的經典原則。危機時，央行應該怎麼借錢給銀行？",
+    ["以低利率、不要求擔保，借給所有來求助的銀行",
+     "以懲罰性的高利率、對有良好擔保品且有清償能力的銀行大量放款",
+     "只借給規模最大的銀行，因為它們「大到不能倒」",
+     "一律不借，避免道德風險"], 1,
+    "正確！白芝浩原則：自由放款（lend freely）、懲罰性利率（at a penalty rate）、良好擔保（against good collateral），而且只救「缺流動性」、不救「沒有清償能力」的銀行。",
+    "最後貸款者要同時做到兩件事：止住恐慌，又不能讓銀行把央行當成便宜的提款機。", Q3dec, "白芝浩原則");
+}
+let Q3pick={};
+function Q3dec(){
+  Q3pick={};
+  const grp=(k,title,opts)=>`<h3>${title}</h3><div class="opts">${opts.map(([v,b,s])=>`<button class="opt" id="${k}_${v}" onclick="Q3sel('${k}','${v}')"><b>${b}</b><small>${s}</small></button>`).join("")}</div>`;
+  $("q3d").innerHTML=`<h3>🎯 決策：這兩家銀行，你要怎麼處理？</h3>`+
+    grp("b1","① 學府商業銀行（資本適足，缺現金）",[
+      ["P","A. 依白芝浩原則：以懲罰性利率、收取房貸擔保品，借足 "+P.need+" 億元","止住擠兌；銀行要付高利息，下次會多留流動性"],
+      ["L","B. 以優惠利率、不要求擔保，借 "+P.need+" 億元","最快止住恐慌，銀行也最感激你"],
+      ["R","C. 不借：銀行自己的流動性，自己負責","避免道德風險；但擠兌可能蔓延"]])+
+    grp("b2","② 金雞銀行（資本嚴重不足）",[
+      ["R","A. 不借；請金管會與存保公司依法處理（接管、讓股東承擔損失，保額內存款由存保全額保障）","有秩序地退場；股東歸零，存款人不受影響"],
+      ["L","B. 借 30 億元讓它撐下去，等景氣回升","短期避免倒閉的消息；但擔保品可能一文不值"],
+      ["B","C. 宣布全額保障金雞銀行的所有存款、債權人，並注資讓股東保住持股","市場最安心；但所有人都會記得：出事了央行會救"]])+
+    `<p><button class="btn" id="q3go" disabled onclick="Q3go()">確定 →</button></p>`;
+}
+function Q3sel(k,v){
+  Q3pick[k]=v;
+  document.querySelectorAll(`[id^="${k}_"]`).forEach(b=>b.classList.toggle("sel",b.id===k+"_"+v));
+  $("q3go").disabled=!(Q3pick.b1&&Q3pick.b2);
+}
+function Q3go(){
+  applyBanks(S,Q3pick.b1,Q3pick.b2); dash();
+  S.notes.push("第 3 季 學府銀行："+{P:"白芝浩原則融通",L:"優惠利率無擔保融通",R:"拒絕融通"}[Q3pick.b1]+"；金雞銀行："+{R:"交由金管會、存保處理",L:"融通續命",B:"全額保障＋注資"}[Q3pick.b2]);
+  $("q3d").innerHTML=`<p>✅ 學府銀行：<b>${{P:"白芝浩原則融通",L:"優惠利率無擔保融通",R:"拒絕融通"}[Q3pick.b1]}</b>｜金雞銀行：<b>${{R:"交由金管會、存保處理",L:"融通續命",B:"全額保障＋注資"}[Q3pick.b2]}</b></p>
+    ${Q3pick.b1==="R"?`<div class="event">💥 學府銀行籌不到現金，宣布暫停營業。存款人開始擔心「下一家是誰」，擠兌蔓延到其他銀行，銀行全面緊縮放款。</div>`:""}`;
+  rateBox("q3r",Q3review,"危機中，利率政策和流動性救助是兩件事：前者管整體經濟，後者管個別銀行的現金。");
+}
+function Q3review(){
+  const b=S._b; step(S); dash(); window.scrollTo(0,0);
+  const d=S.dec;
+  let t="";
+  if(d.b1==="P") t+="<p>你對學府銀行的做法，正是<b>白芝浩原則</b>：恐慌止住了，學府銀行付了高利息，也被監理機關關注（Part I 結局「靠央行救了一命」就是這一刻的另一邊）。</p>";
+  if(d.b1==="L") t+="<p>你用優惠利率、無擔保借錢給學府銀行。恐慌止住了，但央行自己承擔了信用風險；其他銀行也學到：流動性不用自己準備，反正央行會便宜借。這就是<b>道德風險</b>。</p>";
+  if(d.b1==="R") t+="<p>你拒絕了一家<b>有清償能力</b>的銀行。<b>流動性不足不等於無力償債</b>，但擠兌可以讓健全的銀行倒閉，還會透過恐慌傳染給其他銀行。1930 年代美國聯準會沒有當好最後貸款者，數千家銀行倒閉，是大蕭條惡化的重要原因（Friedman 與 Schwartz 的研究）。</p>";
+  if(d.b2==="R") t+="<p>你讓金雞銀行有秩序地退場：股東承擔損失、保額內存款由存保保障。這是<b>金融安全網的分工</b>：央行管流動性，存款保險與監理機關處理沒有清償能力的銀行。</p>";
+  if(d.b2==="L") t+="<p>你借錢給一家已經沒有清償能力的銀行。這不是最後貸款者，而是<b>用央行的錢延長殭屍銀行的壽命</b>；它的擔保品很可能收不回來，損失最後由全民承擔。</p>";
+  if(d.b2==="B") t+="<p>你連股東和所有債權人都保住了。市場這次很安心，但下一次，每家銀行都會相信「出事了央行會救」，就更敢冒險。這是<b>大到不能倒</b>與<b>道德風險</b>的核心問題，也是 2008 年金融危機後各國改革的重點。</p>";
+  $("main").innerHTML=`<div class="card">${head(3,"9 月 → 12 月","銀行擠兌","最後貸款者")}
+    <h3>一季後的經濟</h3>${marketTbl(b)}
+    <div class="review"><h3>📋 老師講評：最後貸款者救流動性，不救清償能力</h3>${t}
+    <p class="muted">台灣的金融安全網：中央銀行（最後貸款者）、中央存款保險公司（每人保額 300 萬元，並負責處理問題金融機構）、金管會（審慎監理）。</p></div>
+    ${nextBtn("Q4","最後一季 →")}</div>`;
+}
+
+/* ===================== 第 4 季：油價衝擊（供給衝擊、前瞻指引、公信力） ===================== */
+function Q4(){
+  window.scrollTo(0,0); S._b=snap();
+  applyOil(S);
+  $("main").innerHTML=`<div class="card">${head(4,"12 月","油價飆漲","預期與公信力")}
+    <div class="event">🛢️ <b>國際油價一個月漲了四成。</b>中東局勢緊張，原物料價格全面上揚。預估下一季通膨會因此多出 <b>${P.oil} 個百分點</b>，企業生產成本上升、產出也會減少。</div>
+    ${mcBox("用總合供需（AD–AS）模型來看，油價大漲屬於哪一種衝擊？對通膨和產出的影響是？",
+      ["需求衝擊：通膨上升、產出上升","供給衝擊：通膨上升、產出下降","需求衝擊：通膨下降、產出下降","供給衝擊：通膨下降、產出上升"], 1,
+      "正確！負面供給衝擊讓 AS 左移：物價上升、產出下降，也就是「停滯性通膨」。央行的兩難是：升息可以壓通膨，但會讓產出更差。",
+      "油價上升會讓企業的「生產成本」上升，移動的是哪一條線？", ()=>rateBox("q4r",Q4guide,"供給衝擊的兩難：升息壓通膨，但產出會更差；不升息，通膨可能變成預期通膨，更難收拾。"), "供給衝擊")}
+    <div id="q4r"></div><div id="q4g"></div></div>`;
+}
+function Q4guide(){
+  $("q4r").innerHTML=`<p>✅ 本季政策利率：<b>${pc(S.i)}</b>（${bp(S.dec.r4)}）</p>`;
+  $("q4g").innerHTML=`<h3>🎯 決策：理監事會後記者會，你要怎麼說？</h3>
+    <p class="muted">台灣央行每次理監事會後都會召開記者會。總裁說的話，會影響市場和民眾對未來通膨與利率的<b>預期</b>。</p><div class="opts">
+    <button class="opt" onclick="Q4do('A')"><b>A. 「央行會把通膨帶回 2% 左右。油價是暫時的衝擊，但如果通膨預期上升，我們會繼續調整利率。」</b><small>清楚說明目標，但不承諾特定的利率路徑</small></button>
+    <button class="opt" onclick="Q4do('B')"><b>B. 「為了支持經濟，明年一整年不會升息。」</b><small>企業和房市立刻樂觀起來，股市大漲</small></button>
+    <button class="opt" onclick="Q4do('C')"><b>C. 「我們會密切關注國內外情勢，審慎因應。」</b><small>不說錯話，但也沒說什麼</small></button></div>`;
+}
+function Q4do(ch){
+  const b=S._b;
+  applyGuide(S,ch); step(S); dash(); window.scrollTo(0,0);
+  S.notes.push("第 4 季 記者會："+{A:"說明通膨目標、依數據調整",B:"承諾明年不升息",C:"審慎因應（模糊）"}[ch]);
+  $("main").innerHTML=`<div class="card">${head(4,"12 月 → 任期結束","油價飆漲","預期與公信力")}
+    <h3>一季後的經濟</h3>${marketTbl(b)}
+    <div class="review"><h3>📋 老師講評：預期、公信力與時間不一致性</h3>
+    <p><b>供給衝擊</b>是央行最難處理的情況。1970 年代兩次石油危機，許多央行選擇遷就（不升息、保就業），結果通膨變成<b>預期通膨</b>，工資和物價互相追逐，最後要靠 1980 年代初美國聯準會主席伏克爾（Paul Volcker）把利率拉到將近 20%、付出嚴重衰退的代價，才把通膨壓下來。</p>
+    <p><b>公信力越高，預期越穩定</b>：如果民眾相信央行會把通膨帶回 2%，一次性的油價上漲就不會變成持續的通膨。這個遊戲裡，公信力決定了預期通膨有多貼近 2%，也決定通膨回到目標的速度。</p>
+    <p>${ch==="B"?"你承諾明年不升息。這就是 Kydland 與 Prescott 所說的<b>時間不一致性</b>：今天說這句話很划算，市場立刻樂觀；但如果明年通膨回升，你要嘛違背承諾、要嘛放任通膨，兩條路都會傷害公信力。":ch==="A"?"你清楚說明目標、但保留彈性。這是現代央行前瞻指引（forward guidance）的主流做法：承諾的是<b>目標</b>，不是特定的利率路徑。":"模糊的說法不會出錯，但也錯過了用溝通來穩定預期的機會。"}</p></div>
+    ${nextBtn("END","任期結束，看結算 →")}</div>`;
+}
+
+/* ===================== 結算 ===================== */
+const ENDINGS={
+  F:{t:"💥 擠兌蔓延成金融危機",d:"你拒絕了一家有清償能力的銀行，恐慌蔓延，銀行全面緊縮放款。最後貸款者最重要的工作，就是在這種時候出手。"},
+  M:{t:"🐷 道德風險製造機",d:"你救了一家沒有清償能力的銀行。這次市場很安心，但每一家銀行都學到：出事了，央行會買單。"},
+  X:{t:"🎈 熱錢灌出泡沫",d:"你擋住了升值，卻沒有把放出去的新台幣收回來。隔夜利率跌破政策利率，你宣布的利率市場不聽了。"},
+  I:{t:"🔥 通膨失控",d:"利率跟不上通膨，實質利率太低，通膨在你卸任後還高掛在 3% 以上。"},
+  R:{t:"🥶 打贏通膨，但經濟衰退",d:"通膨壓下來了，但利率拉得太高、太久，經濟陷入衰退。"},
+  P:{t:"🤥 說話不算話",d:"你承諾明年不升息，市場一度很開心；但承諾和通膨目標打架，公信力受傷了。"},
+  G:{t:"🛬 軟著陸",d:"通膨回到目標附近、經濟沒有衰退、金融體系穩定，民眾也相信央行。這是每一位央行總裁的夢想。"},
+  S:{t:"😮‍💨 勉強過關",d:"沒有出大事，但通膨、景氣或公信力，總有一樣沒顧好。"}
+};
+function chart(){
+  const H=S.hist, W=640, Ht=230, pl=40, pr=12, pt=12, pb=30;
+  const xs=i=>pl+i*(W-pl-pr)/(H.length-1);
+  const vals=H.flatMap(h=>[h.pi,h.y,h.i]).concat([M.piT,0]);
+  const lo=Math.floor(Math.min(...vals)-0.3), hi=Math.ceil(Math.max(...vals)+0.3);
+  const ys=v=>pt+(hi-v)*(Ht-pt-pb)/(hi-lo);
+  const line=(k,col,dash)=>`<polyline fill="none" stroke="${col}" stroke-width="2.5" ${dash?'stroke-dasharray="5 4"':""} points="${H.map((h,i)=>xs(i)+","+ys(h[k])).join(" ")}"/>`;
+  let grid="";
+  for(let v=lo;v<=hi;v++) grid+=`<line x1="${pl}" x2="${W-pr}" y1="${ys(v)}" y2="${ys(v)}" stroke="#e3e0d8"/><text x="${pl-6}" y="${ys(v)+4}" font-size="11" text-anchor="end" fill="#6b6f76">${v}%</text>`;
+  const lab=H.map((h,i)=>`<text x="${xs(i)}" y="${Ht-10}" font-size="11" text-anchor="middle" fill="#6b6f76">${i===0?"期初":i<=4?"Q"+i:"+"+(i-4)}</text>`).join("");
+  const shade=`<rect x="${xs(4)}" y="${pt}" width="${xs(8)-xs(4)}" height="${Ht-pt-pb}" fill="#f3f1ec"/>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="通膨、產出缺口與政策利率走勢">${shade}${grid}
+    <line x1="${pl}" x2="${W-pr}" y1="${ys(M.piT)}" y2="${ys(M.piT)}" stroke="#1f7a4d" stroke-dasharray="2 3"/>
+    ${line("i","#7a3b12",true)}${line("y","#1d4e89")}${line("pi","#b3261e")}${lab}</svg>
+    <div class="legend"><span><i style="background:#b3261e"></i>通膨率</span><span><i style="background:#1d4e89"></i>產出缺口</span><span><i style="background:#7a3b12"></i>政策利率（虛線）</span><span><i style="background:#1f7a4d"></i>通膨目標 2%</span><span>灰底：卸任後四季的預測（利率維持不變）</span></div>`;
+}
+function END(){
+  project(S); dash(); window.scrollTo(0,0);
+  const X=scoreParts(S), k=endingKey(S,X); S.endKey=k; S.X=X; S.score=X.total;
+  const last=S.hist[S.hist.length-1];
+  const rows=S.hist.slice(1).map((h,i)=>`<tr><td>${i<4?"第 "+(i+1)+" 季":"卸任後第 "+(i-3)+" 季"}</td><td class="n">${pc(h.i)}</td><td class="n">${f2(h.pi)}%</td><td class="n">${(h.y>=0?"+":"")+f2(h.y)}%</td><td class="n">${f2((h.pi-2)**2+0.5*h.y**2)}</td></tr>`).join("");
+  $("main").innerHTML=`<div class="card">${progress(5)}
+    <span class="clock">任期結束</span><b>結算</b>
+    <div class="ending">${ENDINGS[k].t}</div><p>${ENDINGS[k].d}</p>
+    ${S.flags.broke?`<p class="bad">卸任後通膨回升到 2.5% 以上，你「明年不升息」的承諾守不住了，公信力再降一次。</p>`:""}
+    <h3>你這一年的經濟</h3>${chart()}
+    <div class="tbl"><table><tr><th>期間</th><th class="n">政策利率</th><th class="n">通膨率</th><th class="n">產出缺口</th><th class="n">損失</th></tr>${rows}
+    <tr><td colspan="4"><b>社會損失合計</b>：每季（通膨 − 2）² ＋ 0.5 ×（產出缺口）²</td><td class="n"><b>${f2(X.L)}</b></td></tr></table></div>
+    <p class="muted">央行的「損失函數」：通膨偏離目標、產出偏離潛在水準，都是社會的損失；兩者的權重反映央行有多在意景氣。損失 ${L_LO} 以下得滿分 40，${L_HI} 以上得 0 分。</p>
+    <h3>總分怎麼算</h3>
+    <table>
+      <tr><td>① 物價與景氣（滿分 40）：社會損失 ${f2(X.L)}</td><td class="n">${X.macro}</td></tr>
+      <tr><td>② 金融穩定（滿分 20）：金融穩定指數 ${Math.round(S.fs)}（90 以上滿分，60 以下 0 分）</td><td class="n">${X.fin}</td></tr>
+      <tr><td>③ 央行公信力（滿分 20）：公信力 ${Math.round(S.c*100)}（85 以上滿分，45 以下 0 分）</td><td class="n">${X.cred}</td></tr>
+      <tr><td>④ 觀念題（滿分 20）：答錯 ${S.wrong} 次，每次扣 ${M.wrongPen} 分${S.wrong?"（"+Object.entries(S.wrongLog).map(([q,n])=>`${q} ×${n}`).join("、")+"）":""}</td><td class="n">${X.con}</td></tr>
+      <tr><td><b>總分</b></td><td class="n"><b>${S.score}</b></td></tr>
+    </table>
+    <div class="tw"><h4>📍 延伸討論：央行該對誰負責？</h4>
+    <p>《致富的特權》除了批評低利率與匯率政策，也主張提高央行的<b>透明度與獨立性</b>：理監事會怎麼決策、誰贊成誰反對，外界應該看得到，政策才能被檢驗。書中並不主張讓央行「民主化」、由民意直接決定利率；這正是本關「公信力」與「時間不一致性」想說的：央行要夠獨立，才不會為了短期掌聲犧牲長期的物價穩定；但也要夠透明，才會被信任。</p></div>
+    <h3>你這一年的決策紀錄</h3><ul class="muted">${S.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>
+    <h3>✍️ 最後一關：寫下一個問題</h3>
+    <p>請挑<b>一個你做過的決定</b>：課本怎麼說？你實際怎麼選？為什麼？<br>或者：你同不同意《致富的特權》對台灣央行的批評？請用你在遊戲裡看到的取捨說明理由。<br>也可以寫：遊戲裡哪個地方讓你覺得<b>奇怪、不合理，或跟課本、現實不一樣</b>。寫完才能送出成績。</p>
+    <textarea id="qText" placeholder="例如：第 2 季熱錢流入時我選了……，因為……；但《致富的特權》認為……"></textarea>
+    <div id="qFb" class="fb no"></div>
+    <p><button class="btn" id="subBtn" onclick="finish()">送出成績</button>
+       <button class="btn ghost" onclick="Q1()">不送出，重新就任</button></p>
+    <div id="codeArea"></div></div>`;
+  S.piEnd=last.pi;
+}
+async function finish(){
+  const q=$("qText").value.trim();
+  const uniq=new Set(q.replace(/\s/g,"")).size;
+  if(q.length<30||uniq<12||/(.)\1{5,}/.test(q)){$("qFb").textContent="請至少寫 30 個字，具體說明一個決定或一個讓你覺得奇怪的地方，以及你的理由（不要重複同一個字湊字數）。";return;}
+  $("qFb").textContent=""; $("subBtn").disabled=true;
+  const X=S.X;
+  const body={dept:ME.dept, sid:ME.sid, name:ME.name, score:S.score, end_key:S.endKey,
+    parts:{macro:X.macro, fin:X.fin, cred:X.cred, con:X.con}, rates:S.rates, pi_end:S.piEnd,
+    wrong:S.wrong, wrong_log:S.wrongLog, notes:S.notes, question:q};
+  try{
+    const res=await fetch("/api/cbgov/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const d=await res.json();
+    if(!res.ok) throw new Error(typeof d.detail==="string"?d.detail:res.status);
+    const r=d.record, best=r.best;
+    $("who").textContent=`｜${ME.dept} ${ME.sid} ${ME.name}｜目前最高分 ${best.score}`;
+    $("qText").disabled=true;
+    $("codeArea").innerHTML=`<div class="review" style="margin-top:12px"><h3>🎉 成績已送出！</h3>
+      <p>這次 <b>${S.score}</b> 分（${esc(ENDINGS[S.endKey].t)}）。你已送出 ${r.plays} 次，老師那裡記的是你的<b>最高分 ${best.score} 分</b>。</p>
+      <p class="muted">想挑戰軟著陸？可以重新就任（數字會換一組），最高分會自動保留。</p>
+      <p><button class="btn" onclick="Q1()">再玩一次 →</button></p></div>`;
+  }catch(e){
+    $("subBtn").disabled=false;
+    $("qFb").textContent=`送出失敗（${e.message}）。請檢查網路後再按一次「送出成績」；不要關掉這個頁面。`;
+  }
+}
+intro();
+</script>
+</body>
+</html>

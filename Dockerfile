@@ -10,6 +10,7 @@ COPY experiments.py .
 COPY zip_game.py .
 COPY options_puzzle.py .
 COPY bank_ceo.py .
+COPY cb_governor.py .
 COPY static/ static/
 
 RUN mkdir -p data
