@@ -1474,6 +1474,30 @@ class TreatmentConfig(BaseModel):
 
     insurance_premium: float = 0.0    # 每回合所有人付的保險費（T3 公共保險）
 
+    label: str = ""                   # 學生端顯示的情境名稱（空白 = 預設）
+
+    # ── 報酬模型 ──
+
+    # 'threshold'：提款人數 ≥ 門檻即破產（原本的玩法）
+
+    # 'dd'：Diamond-Dybvig 資產負債表（Balkenborg, Kaplan & Miller 課堂實驗）
+
+    #       銀行把 reserve_pct 的存款留作準備、其餘投入長期資產；
+
+    #       長期資產明天報酬 R，今天提前變賣只拿回 L
+
+    model: str = "threshold"
+
+    R: float = 2.0
+
+    L: float = 0.5
+
+    reserve_pct: float = 0.5
+
+    impatient_count: int = 0          # >0：每回合固定抽這麼多人「急需用錢」（取代強制提款機率）
+
+    suspend_after: int = 0            # >0：今天最多兌付這麼多人，其餘延到明天（暫停兌付）
+
 
 
 class BankSettings(BaseModel):
@@ -1738,9 +1762,19 @@ def _bank_start_round(room, group):
 
     forced = {}
 
-    for pid in group["players"]:
+    m = int(tcfg.get("impatient_count", 0) or 0)
 
-        forced[pid] = random.random() < float(tcfg["forced_withdraw_prob"])
+    if m > 0:
+
+        chosen = set(random.sample(group["players"], min(m, len(group["players"]))))
+
+        forced = {pid: pid in chosen for pid in group["players"]}
+
+    else:
+
+        for pid in group["players"]:
+
+            forced[pid] = random.random() < float(tcfg["forced_withdraw_prob"])
 
     rumor = _generate_rumor(room, group) if tcfg.get("rumors_enabled", True) else None
 
@@ -1766,6 +1800,134 @@ def _bank_start_round(room, group):
 
 
 
+def _bank_outcome(tcfg, deposit, n, w):
+
+    """組內 n 人、其中 w 人選擇今天提款時，各種身分拿到多少（未扣保險費）。
+
+    回傳 today = 今天被兌付者的報酬（門檻模型破產時為抽籤期望值）、
+
+    tomorrow = 等到明天者（含被暫停兌付延後的人）的報酬。"""
+
+    D = float(deposit)
+
+    S = int(tcfg.get("suspend_after", 0) or 0)
+
+    paid = min(w, S) if S > 0 else w
+
+    deferred = w - paid
+
+    waiters = n - paid
+
+    comp = float(tcfg.get("bankruptcy_compensation", 0) or 0)
+
+    out = {"paid": paid, "deferred": deferred, "waiters": waiters}
+
+    if tcfg.get("model") == "dd":
+
+        R = float(tcfg.get("R", 2.0) or 0)
+
+        L = float(tcfg.get("L", 0.5) or 0)
+
+        r = min(1.0, max(0.0, float(tcfg.get("reserve_pct", 0.5) or 0)))
+
+        cash = n * D * r
+
+        illiquid = n * D - cash
+
+        liquidity = cash + illiquid * L
+
+        need = paid * D
+
+        if need <= cash + 1e-9:                 # 準備金就夠付
+
+            today, sold, failed = D, 0.0, False
+
+            pot = (cash - need) + illiquid * R
+
+        elif need <= liquidity + 1e-9:          # 要提前變賣長期資產
+
+            sold = (need - cash) / L if L > 0 else illiquid
+
+            today, failed = D, False
+
+            pot = (illiquid - sold) * R
+
+        else:                                    # 全部變賣也不夠：今天提款者平分，明天沒有錢
+
+            sold, failed = illiquid, True
+
+            today = liquidity / paid if paid else 0.0
+
+            pot = 0.0
+
+        tomorrow = pot / waiters if waiters else 0.0
+
+        today = max(today, min(comp, D))         # 存款保險：保證最低拿到 comp
+
+        tomorrow = max(tomorrow, comp)
+
+        out.update(today=today, tomorrow=tomorrow, lottery_cap=None, failed_today=failed,
+
+                   bankrupt=failed or tomorrow < D - 1e-9, sold=round(sold, 2), pot=round(pot, 2))
+
+    else:
+
+        threshold = int(tcfg["threshold"])
+
+        bankrupt = paid >= threshold
+
+        cap = max(0, threshold - 1)
+
+        if bankrupt:
+
+            win_p = min(1.0, cap / paid) if paid else 0.0
+
+            today = win_p * D + (1 - win_p) * comp
+
+            tomorrow = comp
+
+        else:
+
+            today = D
+
+            tomorrow = D * (1 + float(tcfg["hold_reward_pct"]))
+
+        out.update(today=today, tomorrow=tomorrow, lottery_cap=cap if bankrupt else None,
+
+                   failed_today=False, bankrupt=bankrupt)
+
+    return out
+
+
+
+
+
+def _bank_payoff_table(tcfg, deposit, n):
+
+    """報酬表：其他 n-1 人中有 k 人今天提款時，你提款／等待的（期望）報酬，已扣保險費。"""
+
+    prem = float(tcfg.get("insurance_premium", 0) or 0)
+
+    rows = []
+
+    for k in range(n):
+
+        wait = _bank_outcome(tcfg, deposit, n, k)["tomorrow"]
+
+        o = _bank_outcome(tcfg, deposit, n, k + 1)
+
+        p_paid = o["paid"] / (k + 1)
+
+        wd = p_paid * o["today"] + (1 - p_paid) * o["tomorrow"]
+
+        rows.append({"others": k, "withdraw": round(wd - prem, 2), "wait": round(wait - prem, 2)})
+
+    return rows
+
+
+
+
+
 def _bank_resolve_round(room, group, rnd):
 
     """結算回合"""
@@ -1776,15 +1938,9 @@ def _bank_resolve_round(room, group, rnd):
 
     deposit = float(settings["deposit"])
 
-    threshold = int(tcfg["threshold"])
-
-    reward_pct = float(tcfg["hold_reward_pct"])
-
     comp = float(tcfg["bankruptcy_compensation"])
 
     premium = float(tcfg.get("insurance_premium", 0) or 0)
-
-
 
     # 強制提款者一律 withdraw
 
@@ -1798,8 +1954,6 @@ def _bank_resolve_round(room, group, rnd):
 
             d["choice"] = "hold"   # 超時預設持有
 
-
-
     withdrawers = [pid for pid, d in rnd["decisions"].items() if d["choice"] == "withdraw"]
 
     holders = [pid for pid, d in rnd["decisions"].items() if d["choice"] == "hold"]
@@ -1808,49 +1962,47 @@ def _bank_resolve_round(room, group, rnd):
 
     n_total = len(rnd["decisions"])
 
-    bankrupt = n_w >= threshold
+    o = _bank_outcome(tcfg, deposit, n_total, n_w)
 
+    # 暫停兌付：今天只隨機兌付 o["paid"] 人，其餘延到明天跟等待者一起領
 
+    paid_list = random.sample(withdrawers, o["paid"]) if o["deferred"] else list(withdrawers)
+
+    paid_set = set(paid_list)
+
+    deferred_list = [pid for pid in withdrawers if pid not in paid_set]
 
     payouts = {}
 
-    if bankrupt:
+    if o["lottery_cap"] is not None:
 
-        # 銀行儲備不足，僅能支付 (threshold - 1) 個提款者，隨機抽籤
+        # 門檻模型破產：銀行儲備只能支付 (threshold - 1) 個提款者，隨機抽籤
 
-        capacity = max(0, threshold - 1)
+        winners = set(random.sample(paid_list, min(o["lottery_cap"], len(paid_list))))
 
-        winners = set(random.sample(withdrawers, min(capacity, n_w)))
-
-        for pid in withdrawers:
+        for pid in paid_list:
 
             payouts[pid] = deposit if pid in winners else comp
 
-        for pid in holders:
-
-            payouts[pid] = comp
-
     else:
 
-        for pid in withdrawers:
+        for pid in paid_list:
 
-            payouts[pid] = deposit
+            payouts[pid] = round(o["today"], 2)
 
-        for pid in holders:
+    for pid in holders + deferred_list:
 
-            payouts[pid] = round(deposit * (1 + reward_pct), 2)
+        payouts[pid] = round(o["tomorrow"], 2)
 
+    bankrupt = o["bankrupt"]
 
-
-    # 公共保險費：所有人沒回合都要扣
+    # 公共保險費：所有人每回合都要扣
 
     if premium > 0:
 
         for pid in payouts:
 
             payouts[pid] = round(payouts[pid] - premium, 2)
-
-
 
     rnd["resolved"] = True
 
@@ -1864,9 +2016,21 @@ def _bank_resolve_round(room, group, rnd):
 
         "total": n_total,
 
-        "threshold": threshold,
+        "threshold": tcfg.get("threshold"),
 
         "payouts": payouts,
+
+        "model": tcfg.get("model", "threshold"),
+
+        "paid_today": len(paid_list),
+
+        "deferred": deferred_list,
+
+        "today_each": round(o["today"], 2),
+
+        "tomorrow_each": round(o["tomorrow"], 2),
+
+        "failed_today": o["failed_today"],
 
     }
 
@@ -1901,6 +2065,30 @@ def _bank_resolve_round(room, group, rnd):
             "ts": time.time(),
 
         })
+
+
+
+class PayoffPreviewReq(BaseModel):
+
+    treatment: TreatmentConfig
+
+    deposit: float = 10
+
+    group_size: int = 6
+
+
+
+
+
+@app.post("/api/bank/payoff-table")
+
+def bank_payoff_preview(req: PayoffPreviewReq):
+
+    n = max(2, min(40, int(req.group_size)))
+
+    return {"rows": _bank_payoff_table(req.treatment.model_dump(), req.deposit, n)}
+
+
 
 
 
@@ -2189,6 +2377,8 @@ def bank_player_state(code: str, pid: str):
         "server_time": time.time(),
 
         "rumor": rnd.get("rumor"),
+
+        "payoff_table": _bank_payoff_table(tcfg, float(settings["deposit"]), len(group["players"])),
 
         "my_nickname": player.get("nickname"),
 

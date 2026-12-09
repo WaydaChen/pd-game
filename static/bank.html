@@ -60,6 +60,13 @@ input:focus{border-color:var(--accent);}
 .choice-desc{font-size:.7rem;color:var(--text2);margin-top:.2rem;line-height:1.4;}
 
 .info-strip{width:100%;display:flex;flex-wrap:wrap;gap:.4rem;}
+.pt-wrap{overflow-x:auto;}
+.pt{border-collapse:collapse;font-size:.78rem;width:100%;}
+.pt th,.pt td{border:1px solid var(--border);padding:.3rem .45rem;text-align:center;white-space:nowrap;}
+.pt th:first-child{text-align:left;color:var(--text2);font-weight:500;}
+.pt td.pt-best{background:rgba(78,203,138,.16);color:var(--green);font-weight:600;}
+.pt .pt-dim{opacity:.35;}
+.pt .pt-live{outline:2px solid var(--amber);outline-offset:-2px;}
 .chip{padding:.25rem .65rem;border-radius:20px;font-size:.72rem;font-weight:500;border:1px solid;}
 .chip.purple{background:rgba(124,106,247,.12);border-color:rgba(124,106,247,.3);color:var(--accent2);}
 .chip.green{background:rgba(78,203,138,.1);border-color:rgba(78,203,138,.3);color:var(--green);}
@@ -215,16 +222,18 @@ input:focus{border-color:var(--accent);}
     <div class="gap" id="live-gap"></div>
   </div>
 
+  <div class="card" id="payoff-card" style="display:none;"></div>
+
   <div class="choice-row">
     <button class="choice-btn hold" id="btn-hold" onclick="makeChoice('hold')">
       <span class="choice-icon">💎</span>
       <div class="choice-name" style="color:var(--green)">持有</div>
-      <div class="choice-desc">不破產 → 取回 <span id="hold-payoff">$15</span><br>破產 → 拿補償 <span id="hold-comp">$0</span></div>
+      <div class="choice-desc" id="hold-desc">不破產 → 取回 <span id="hold-payoff">$15</span><br>破產 → 拿補償 <span id="hold-comp">$0</span></div>
     </button>
     <button class="choice-btn withdraw" id="btn-withdraw" onclick="makeChoice('withdraw')">
       <span class="choice-icon">💸</span>
       <div class="choice-name" style="color:var(--red)">提款</div>
-      <div class="choice-desc">不破產 → 拿回 <span id="wd-payoff">$10</span><br>破產 → 隨機抽籤拿 $10 或 $0</div>
+      <div class="choice-desc" id="wd-desc">不破產 → 拿回 <span id="wd-payoff">$10</span><br>破產 → 隨機抽籤拿 $10 或 $0</div>
     </button>
   </div>
 
@@ -333,9 +342,69 @@ async function bootstrap() {
   }
 }
 
+
+// ── 報酬模型（門檻 / Diamond-Dybvig）共用顯示 ──
+const T_BASE = {t1:'🅰 Treatment 1', t2:'🅱 Treatment 2', t3:'🅲 Treatment 3'};
+const T_SUFFIX = {t1:'（無存款保險）', t2:'（有存款保險）', t3:'（公共保險）'};
+function tName(key, t){ return T_BASE[key] + (t && t.label ? `（${t.label}）` : T_SUFFIX[key]); }
+const isDD = t => t && t.model === 'dd';
+function modelChips(t){
+  const c = [];
+  if (isDD(t)) {
+    c.push(`<span class="chip purple">DD 模型</span>`);
+    c.push(`<span class="chip green">長期報酬 R=${t.R}</span>`);
+    c.push(`<span class="chip amber">提前變賣 L=${t.L}</span>`);
+    c.push(`<span class="chip blue">準備金 ${Math.round(t.reserve_pct*100)}%</span>`);
+  } else {
+    c.push(`<span class="chip amber">門檻 ≥ ${t.threshold} 人</span>`);
+    c.push(`<span class="chip green">持有 +${(t.hold_reward_pct*100)|0}%</span>`);
+  }
+  if (t.bankruptcy_compensation>0) c.push(`<span class="chip blue">${isDD(t)?'保證最低':'破產補償'} $${t.bankruptcy_compensation}</span>`);
+  if (t.suspend_after>0) c.push(`<span class="chip red">暫停兌付：今天只付 ${t.suspend_after} 人</span>`);
+  if (t.impatient_count>0) c.push(`<span class="chip red">每回合 ${t.impatient_count} 人急需用錢</span>`);
+  else if (t.forced_withdraw_prob>0) c.push(`<span class="chip red">強制提款 ${(t.forced_withdraw_prob*100)|0}%</span>`);
+  if (t.insurance_premium>0) c.push(`<span class="chip amber">保險費 -$${t.insurance_premium}/回合</span>`);
+  return c.join('');
+}
+function renderPayoffTable(st){
+  const card = document.getElementById('payoff-card');
+  const rows = st.payoff_table || [];
+  if (!rows.length) { card.style.display = 'none'; return; }
+  const t = st.treatment_config;
+  const mine = MY_CHOICE === 'withdraw' ? 1 : 0;
+  const live = (st.live_withdraw_count !== null && st.live_withdraw_count !== undefined) ? Math.max(0, st.live_withdraw_count - mine) : -1;
+  const imp = (t.impatient_count>0 && !st.forced) ? t.impatient_count : 0;
+  const cell = (r, which) => {
+    const v = r[which], other = which==='wait' ? r.withdraw : r.wait;
+    const better = v > other + 1e-9;
+    return `<td class="${better?'pt-best':''}">$${(+v).toFixed(2).replace(/\.00$/,'')}</td>`;
+  };
+  const cls = r => (r.others===live?'pt-live ':'') + (r.others<imp?'pt-dim':'');
+  card.style.display = 'block';
+  card.innerHTML = `
+    <p class="card-title" style="margin-bottom:.3rem;">📋 報酬表</p>
+    <p class="card-sub" style="margin-bottom:.5rem;">依「同組其他人今天有幾人提款」，你選提款或等待各拿多少${t.suspend_after>0||!isDD(t)?'（含抽籤的期望值）':''}。綠色是比較好的選擇${live>=0?'，框起來的是目前的人數':''}。</p>
+    <div class="pt-wrap"><table class="pt">
+      <tr><th>其他人提款</th>${rows.map(r=>`<th class="${cls(r)}">${r.others}</th>`).join('')}</tr>
+      <tr><th>💸 你提款</th>${rows.map(r=>cell(r,'withdraw').replace('<td class="', `<td class="${cls(r)} `)).join('')}</tr>
+      <tr><th>💎 你等待</th>${rows.map(r=>cell(r,'wait').replace('<td class="', `<td class="${cls(r)} `)).join('')}</tr>
+    </table></div>
+    ${imp?`<p class="text-xs" style="margin-top:.4rem;color:var(--text3);">灰色欄不會發生：每回合有 ${imp} 人急需用錢，一定會提款。</p>`:''}`;
+}
+
 function renderRulesPreview() {
   const t1 = SETTINGS.t1, t2 = SETTINGS.t2;
   const dep = SETTINGS.deposit;
+  if (isDD(t1) || isDD(t2)) {
+    document.getElementById('rules-text').innerHTML = `
+    <p style="margin-bottom:.5rem;">每位學生在「<strong style="color:var(--accent2)">${SETTINGS.bank_name}</strong>」存款 <strong>$${dep}</strong>。銀行把一部分存款留作<strong>準備金</strong>，其餘投入<strong>長期投資</strong>：放到明天會變成 R 倍，今天提前變賣卻只拿回 L 倍。</p>
+    <ul style="margin-left:1.2rem;line-height:1.8;">
+      <li><strong style="color:var(--red)">提款</strong>：今天拿回 $${dep}（銀行付得出來的話）</li>
+      <li><strong style="color:var(--green)">等待</strong>：明天平分銀行剩下的錢</li>
+    </ul>
+    <p style="margin-top:.6rem;">今天提款的人越多，銀行就得賤賣越多長期投資，留給明天的錢就越少。有些人急需用錢，一定會提款。每回合畫面上都有<strong>報酬表</strong>，告訴你其他人有幾人提款時你各拿多少。</p>`;
+    return;
+  }
   document.getElementById('rules-text').innerHTML = `
     <p style="margin-bottom:.5rem;">每位學生在「<strong style="color:var(--accent2)">${SETTINGS.bank_name}</strong>」存款 <strong>$${dep}</strong>。每回合可選擇：</p>
     <ul style="margin-left:1.2rem;line-height:1.8;">
@@ -376,16 +445,12 @@ function renderWaitConditions(treatment) {
   const t = SETTINGS[treatment];
   if (!t) return;
   const lblMap = {t1:'Treatment 1', t2:'Treatment 2', t3:'Treatment 3'};
-  document.getElementById('wait-card-title').textContent = `🔬 ${lblMap[treatment]} 條件`;
+  document.getElementById('wait-card-title').textContent = `🔬 ${tName(treatment, t)} 條件`;
   const prem = t.insurance_premium || 0;
   document.getElementById('wait-conditions').innerHTML = `
     <div class="info-strip" style="margin-bottom:.5rem;">
       <span class="chip purple">${t.rounds} 回合</span>
-      <span class="chip amber">門檻 ≥ ${t.threshold} 人</span>
-      <span class="chip green">持有報酬 ${(t.hold_reward_pct*100)|0}%</span>
-      <span class="chip blue">破產補償 $${t.bankruptcy_compensation}</span>
-      ${prem>0?`<span class="chip amber">保險費 -$${prem}/回合</span>`:''}
-      ${t.forced_withdraw_prob>0?`<span class="chip red">強制提款 ${(t.forced_withdraw_prob*100)|0}%</span>`:''}
+      ${modelChips(t)}
       <span class="chip ${t.show_live_count?'green':'red'}">${t.show_live_count?'即時計數開':'即時計數關'}</span>
     </div>
   `;
@@ -502,21 +567,24 @@ function renderGame(st) {
   }
 
   document.getElementById('g-round-label').textContent = `第 ${st.round_num} / ${st.total_rounds} 回合 · 組別 ${st.group_id}`;
-  document.getElementById('g-treatment-label').textContent = st.treatment === 't1' ? '🅰 Treatment 1（無存款保險）' : '🅱 Treatment 2（有存款保險）';
-  document.getElementById('g-treatment-label').style.color = st.treatment === 't1' ? 'var(--accent2)' : 'var(--green)';
+  document.getElementById('g-treatment-label').textContent = tName(st.treatment, t);
+  document.getElementById('g-treatment-label').style.color = st.treatment === 't1' ? 'var(--accent2)' : st.treatment === 't2' ? 'var(--green)' : 'var(--blue)';
   document.getElementById('g-bank-name').textContent = st.settings.bank_name;
 
   const dep = st.settings.deposit;
-  document.getElementById('hold-payoff').textContent = '$' + (dep*(1+t.hold_reward_pct)).toFixed(0);
-  document.getElementById('hold-comp').textContent = '$' + t.bankruptcy_compensation;
-  document.getElementById('wd-payoff').textContent = '$' + dep;
+  if (isDD(t)) {
+    document.getElementById('hold-desc').innerHTML = `明天平分銀行剩下的錢<br>（多少見上方報酬表）`;
+    document.getElementById('wd-desc').innerHTML = `今天拿回 $${dep}${t.suspend_after>0?`<br>超過 ${t.suspend_after} 人提款時抽籤，沒抽到的延到明天`:'<br>銀行付不出全額時平分'}`;
+  } else {
+    document.getElementById('hold-desc').innerHTML = `不破產 → 取回 $${(dep*(1+t.hold_reward_pct)).toFixed(0)}<br>破產 → 拿補償 $${t.bankruptcy_compensation}`;
+    document.getElementById('wd-desc').innerHTML = `不破產 → 拿回 $${dep}<br>破產 → 隨機抽籤拿 $${dep} 或 $${t.bankruptcy_compensation}`;
+  }
 
   document.getElementById('g-chips').innerHTML = `
     <span class="chip purple">${st.group_size} 人組</span>
-    <span class="chip amber">門檻 ≥ ${t.threshold}</span>
-    <span class="chip green">持有 +${(t.hold_reward_pct*100)|0}%</span>
-    <span class="chip blue">破產補償 $${t.bankruptcy_compensation}</span>
+    ${modelChips(t)}
   `;
+  renderPayoffTable(st);
 
   // 強制提款
   if (st.forced) {
@@ -535,8 +603,14 @@ function renderGame(st) {
   if (t.show_live_count && st.live_withdraw_count !== null) {
     lc.style.display = 'block';
     document.getElementById('live-num').textContent = `${st.live_withdraw_count} / ${st.submitted_count}`;
-    const gap = t.threshold - st.live_withdraw_count;
-    document.getElementById('live-gap').textContent = gap > 0 ? `距離破產門檻還差 ${gap} 人` : '⚠️ 已達破產門檻';
+    if (isDD(t)) {
+      const k = Math.max(0, st.live_withdraw_count - (MY_CHOICE==='withdraw'?1:0));
+      const row = (st.payoff_table||[])[Math.min(k, (st.payoff_table||[]).length-1)];
+      document.getElementById('live-gap').textContent = row ? `照目前人數：等待約 $${row.wait}，提款約 $${row.withdraw}（還有人沒決定）` : '';
+    } else {
+      const gap = t.threshold - st.live_withdraw_count;
+      document.getElementById('live-gap').textContent = gap > 0 ? `距離破產門檻還差 ${gap} 人` : '⚠️ 已達破產門檻';
+    }
   } else {
     lc.style.display = 'none';
   }
@@ -610,7 +684,19 @@ function renderRoundResult(st) {
   const banner = document.getElementById('rr-banner');
   document.getElementById('rr-label').textContent = `第 ${st.round_num} 回合結果（${st.treatment.toUpperCase()}）`;
 
-  if (r.bankrupt) {
+  const tc = st.treatment_config, dep = st.settings.deposit;
+  const deferredMe = (r.deferred||[]).includes(PLAYER_ID);
+  if (r.model === 'dd') {
+    if (r.bankrupt && myChoice === 'withdraw' && !deferredMe && myPayout >= dep - 1e-9) {
+      banner.className = 'result-banner win'; banner.textContent = '⚡ 發生擠兌，但你今天及時拿回存款';
+    } else if (r.bankrupt) {
+      banner.className = 'result-banner lose'; banner.textContent = r.failed_today ? '💥 銀行今天就付不出來了！' : '💥 擠兌！等到明天的人拿不回本金';
+    } else if (myChoice === 'hold' || deferredMe) {
+      banner.className = 'result-banner win'; banner.textContent = deferredMe ? '⏸️ 銀行暫停兌付，你被延到明天' : '✅ 銀行撐住了，你拿到長期投資的報酬';
+    } else {
+      banner.className = 'result-banner draw'; banner.textContent = '🟡 銀行撐住了，你今天已提款';
+    }
+  } else if (r.bankrupt) {
     if (myChoice === 'withdraw' && myPayout >= st.settings.deposit) {
       banner.className = 'result-banner win';
       banner.textContent = '⚡ 銀行破產！你抽中拿到存款';
@@ -630,6 +716,16 @@ function renderRoundResult(st) {
 
   document.getElementById('rr-payout').textContent = '$' + myPayout;
   document.getElementById('rr-total').textContent = '$' + (st.total_earnings);
+  if (r.model === 'dd') {
+    document.getElementById('rr-detail').innerHTML = `
+      本組 ${r.total} 人中有 <strong style="color:var(--red)">${r.withdraw_count}</strong> 人今天要提款。<br>
+      ${(r.deferred||[]).length ? `銀行<strong>暫停兌付</strong>：今天只付 ${r.paid_today} 人，其餘 ${(r.deferred||[]).length} 人延到明天。<br>` : ''}
+      今天被兌付的人各拿 <strong>$${r.today_each}</strong>；等到明天的人各拿 <strong>$${r.tomorrow_each}</strong>。<br>
+      ${r.failed_today ? '銀行把長期投資全部賤賣，還是付不出全額。<br>' : ''}
+      你的選擇：<strong>${myChoice==='withdraw'?'💸 提款':'💎 等待'}</strong>${st.forced?'（急需用錢）':''}${deferredMe?'（被延到明天）':''}${tc.insurance_premium>0?`<br>已扣保險費 $${tc.insurance_premium}`:''}`;
+    RESULT_VIEWED_KEY = '';
+    return;
+  }
   document.getElementById('rr-detail').innerHTML = `
     本組 ${r.total} 人中有 <strong style="color:var(--red)">${r.withdraw_count}</strong> 人提款，門檻為 ${r.threshold}。<br>
     你的選擇：<strong>${myChoice==='withdraw'?'💸 提款':'💎 持有'}</strong>${st.forced?'（強制）':''}<br>
@@ -667,10 +763,16 @@ function renderTransition(st) {
   document.getElementById('diff-h2').textContent = bName;
   document.getElementById('prev-summary-title').textContent = `📊 你在 ${aName} 的表現`;
 
+  const dd = x => isDD(x);
   const rows = [
+    ['情境', tName(isT2T3?'t2':'t1', a).replace(/^\S+ /,''), tName(isT2T3?'t3':'t2', b).replace(/^\S+ /,'')],
     ['回合數', a.rounds, b.rounds],
-    ['提款門檻', `≥${a.threshold} 人`, `≥${b.threshold} 人`],
-    ['持有報酬', `+${(a.hold_reward_pct*100)|0}%`, `+${(b.hold_reward_pct*100)|0}%`],
+    ['報酬模型', dd(a)?'Diamond-Dybvig':'門檻', dd(b)?'Diamond-Dybvig':'門檻'],
+    ['長期報酬 R / 變賣 L', dd(a)?`${a.R} / ${a.L}`:'—', dd(b)?`${b.R} / ${b.L}`:'—'],
+    ['暫停兌付', a.suspend_after>0?`今天只付 ${a.suspend_after} 人`:'無', b.suspend_after>0?`今天只付 ${b.suspend_after} 人`:'無'],
+    ['急需用錢', a.impatient_count>0?`${a.impatient_count} 人`:'—', b.impatient_count>0?`${b.impatient_count} 人`:'—'],
+    ['提款門檻', dd(a)?'—':`≥${a.threshold} 人`, dd(b)?'—':`≥${b.threshold} 人`],
+    ['持有報酬', dd(a)?'—':`+${(a.hold_reward_pct*100)|0}%`, dd(b)?'—':`+${(b.hold_reward_pct*100)|0}%`],
     ['破產補償', `$${a.bankruptcy_compensation}`, `$${b.bankruptcy_compensation}`],
     ['保險費/回合', `$${a.insurance_premium||0}`, `$${b.insurance_premium||0}`],
     ['強制提款', `${(a.forced_withdraw_prob*100)|0}%`, `${(b.forced_withdraw_prob*100)|0}%`],
@@ -714,7 +816,12 @@ function renderFinal(st) {
   const rateOf = s => s && s.rounds ? (s.withdraw_count/s.rounds*100).toFixed(0) : '0';
   const t1Wr = rateOf(t1), t2Wr = rateOf(t2), t3Wr = t3 ? rateOf(t3) : null;
   let trend = '';
-  if (t1.rounds && t2.rounds) {
+  const ST = st.settings || SETTINGS;
+  const paperMode = [ST.t1, ST.t2, ST.t3].some(x => x && (isDD(x) || x.suspend_after > 0));
+  const nm = k => (ST[k] && ST[k].label) ? ST[k].label : {t1:'無保險', t2:'有保險', t3:'公共保險+保費'}[k];
+  if (paperMode && t1.rounds && t2.rounds) {
+    trend = `T1（${nm('t1')}）→ T2（${nm('t2')}）：提款率 ${t1Wr}% → ${t2Wr}%` + (t3 ? `；T3（${nm('t3')}）：${t3Wr}%` : '') + '。';
+  } else if (t1.rounds && t2.rounds) {
     if (+t2Wr < +t1Wr) trend = '<strong style="color:var(--green)">T1→T2 提款率下降</strong>，與「存款保險降低恐慌」理論一致。';
     else if (+t2Wr > +t1Wr) trend = '<strong style="color:var(--red)">T1→T2 提款率反而上升</strong>，可能反映道德風險。';
     else trend = 'T1→T2 提款率相同。';
@@ -726,9 +833,9 @@ function renderFinal(st) {
     ${t3?`T3：<strong>${t3Wr}%</strong>（${t3.withdraw_count||0}/${t3.rounds||0}）<br>`:''}
     <p style="margin-top:.6rem;">${trend}</p>
     <h4>💰 收益對比</h4>
-    T1（無保險）：$${t1.total_earnings||0} <br>
-    T2（有保險）：$${t2.total_earnings||0}
-    ${t3?`<br>T3（公共保險+保費）：$${t3.total_earnings||0}`:''}
+    T1（${nm('t1')}）：$${t1.total_earnings||0} <br>
+    T2（${nm('t2')}）：$${t2.total_earnings||0}
+    ${t3?`<br>T3（${nm('t3')}）：$${t3.total_earnings||0}`:''}
   `;
 
   // 徽章
@@ -774,6 +881,21 @@ function renderFinal(st) {
 
   // 理論
   const t3prem = t3 ? (SETTINGS.t3 && SETTINGS.t3.insurance_premium || 0) : 0;
+  if (paperMode) {
+    document.getElementById('tab-theory').innerHTML = `
+    <h4>📖 Diamond–Dybvig 模型</h4>
+    銀行用短期存款去做長期投資（<strong>期限轉換</strong>）。長期投資放到明天是 R 倍，今天提前變賣只拿回 L 倍。只要大家照需要提款，銀行付得出來；但提款的人一多，銀行就得賤賣資產，留給明天的錢跟著縮水。
+    <h4>⚖️ 兩種均衡</h4>
+    看報酬表：如果其他人都等，你等待比較好；如果夠多人先跑，你也最好跟著跑。<strong>兩個都是 Nash 均衡</strong>，擠兌可以是完全理性的，差別只在大家怎麼預期別人。
+    <h4>📉 信用緊縮</h4>
+    R 和 L 都變小時（例如 R=1.1、L≈1/可等待人數），<strong>只要一個人恐慌</strong>，等待的人就拿不回錢，所以很快就會擠兌。
+    <h4>⏸️ 暫停兌付</h4>
+    銀行宣布今天只付給固定人數，其餘延到明天。長期資產不必賤賣，等待永遠比較好，擠兌的理由就消失了。代價是：如果真正急需用錢的人比預期多，他們也會被擋在門外。
+    <h4>🔍 延伸討論</h4>
+    其他防範擠兌的方法：信號（把現金擺在櫥窗）、債權人協調（1998 年 LTCM）、最後貸款者（以及它的道德風險）、狹義銀行、存款保險（部分保額仍可能擠兌，如 2007 年 Northern Rock）。2023 年 SVB 則是一天之內在網路上被提領一空的現代版擠兌。
+    <p style="margin-top:.6rem;font-size:.75rem;color:var(--text3);">參考：Balkenborg, Kaplan &amp; Miller, Teaching Bank Runs with Classroom Experiments；Diamond &amp; Dybvig (1983)。</p>`;
+    return;
+  }
   document.getElementById('tab-theory').innerHTML = `
     <h4>📖 Diamond–Dybvig 模型</h4>
     1983 年 Diamond 與 Dybvig 提出的模型解釋銀行擠兌：銀行透過<strong>期限轉換</strong>（短期存款融資長期投資）創造價值，但若所有人同時提款則會被迫低價變現，導致破產。

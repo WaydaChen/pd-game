@@ -74,6 +74,10 @@ tr:hover td{background:rgba(255,255,255,.02);}
 .tcard.t1 h4{color:var(--accent2);}
 .tcard.t2 h4{color:var(--green);}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;}
+.pt-wrap{overflow-x:auto;}
+.pt{border-collapse:collapse;font-size:.74rem;width:100%;margin-top:.2rem;}
+.pt th,.pt td{border:1px solid var(--border);padding:.25rem .4rem;text-align:center;white-space:nowrap;}
+.pt th:first-child{text-align:left;color:var(--text2);font-weight:500;}
 </style>
 </head>
 <body>
@@ -89,6 +93,16 @@ tr:hover td{background:rgba(255,255,255,.02);}
   <div class="hero">
     <h1>建立銀行擠兌實驗</h1>
     <p>Diamond–Dybvig 模型：探索流動性風險與存款保險效果</p>
+  </div>
+
+  <div class="card" style="background:rgba(124,106,247,.06);border-color:rgba(124,106,247,.3);">
+    <div class="flex-between" style="align-items:center;gap:.8rem;flex-wrap:wrap;">
+      <div>
+        <p class="card-title" style="margin-bottom:.2rem;">📄 套用論文設定</p>
+        <p class="text-xs" style="margin:0;">Balkenborg, Kaplan &amp; Miller〈Teaching Bank Runs with Classroom Experiments〉：T1 正常（R=2, L=0.5）→ T2 信用緊縮（R=1.1, L=1/可等待人數）→ T3 信用緊縮＋暫停兌付。每組一半的人急需用錢、準備金 50%。先設好每組人數再按。</p>
+      </div>
+      <button class="btn btn-primary" style="width:auto;white-space:nowrap;padding:.5rem 1.2rem;" onclick="applyPaperPreset()">套用</button>
+    </div>
   </div>
 
   <div class="card">
@@ -369,6 +383,7 @@ function setT3(v){
   document.getElementById('t3-on-yes').classList.toggle('active', v);
   document.getElementById('t3-on-no').classList.toggle('active', !v);
   document.getElementById('t3-config').style.display = v ? 'block' : 'none';
+  if (typeof schedulePreview === 'function') schedulePreview();
 }
 
 function readForm(){
@@ -384,6 +399,7 @@ function readForm(){
     cfg[t].forced_withdraw_prob = (parseFloat(document.getElementById(`${t}-forced`).value)||0)/100;
     cfg[t].countdown_seconds = parseInt(document.getElementById(`${t}-countdown`).value)||0;
   });
+  ['t1','t2','t3'].forEach(t=>{ if (document.getElementById(`${t}-R`)) readModel(t); });
   if (cfg.t3_enabled) {
     cfg.t3.rounds = parseInt(document.getElementById('t3-rounds').value)||3;
     cfg.t3.threshold = parseInt(document.getElementById('t3-threshold').value)||4;
@@ -394,6 +410,103 @@ function readForm(){
     cfg.t3.insurance_premium = parseFloat(document.getElementById('t3-premium').value)||0;
   }
 }
+
+
+// ── 報酬模型設定（門檻 / Diamond-Dybvig）、暫停兌付、報酬表預覽 ──
+['t1','t2','t3'].forEach(t=>Object.assign(cfg[t], {model:'threshold', R:2, L:0.5, reserve_pct:0.5, impatient_count:0, suspend_after:0, label:''}));
+function modelBlock(t){
+  return `
+  <div class="fg" style="margin-top:.4rem;">
+    <label>報酬模型</label>
+    <div class="toggle-group">
+      <button class="toggle-btn active" id="${t}-m-th" onclick="setModel('${t}','threshold')">門檻模型</button>
+      <button class="toggle-btn" id="${t}-m-dd" onclick="setModel('${t}','dd')">Diamond-Dybvig</button>
+    </div>
+  </div>
+  <div id="${t}-dd" style="display:none;">
+    <div class="row2">
+      <div class="fg"><label>長期投資報酬 R（明天）</label><input type="number" id="${t}-R" value="2" min="0" step="0.1"></div>
+      <div class="fg"><label>提前變賣價值 L（今天）</label><input type="number" id="${t}-L" value="0.5" min="0" max="1" step="0.01"></div>
+    </div>
+    <div class="row2">
+      <div class="fg"><label>準備金比例 (%)</label><input type="number" id="${t}-reserve" value="50" min="0" max="100"></div>
+      <div class="fg"><label>每回合急需用錢人數（0=用機率）</label><input type="number" id="${t}-imp" value="0" min="0"></div>
+    </div>
+  </div>
+  <div class="row2">
+    <div class="fg"><label>暫停兌付：今天最多付幾人（0=不暫停）</label><input type="number" id="${t}-suspend" value="0" min="0"></div>
+    <div class="fg"><label>學生端情境名稱（選填）</label><input type="text" id="${t}-label" value="" placeholder="例：信用緊縮"></div>
+  </div>
+  <div class="fg">
+    <label>報酬表預覽（其他人中有幾人今天提款 → 你提款／等待各拿多少）</label>
+    <div id="${t}-table" class="pt-wrap text-xs"></div>
+  </div>`;
+}
+function setModel(t, m){
+  cfg[t].model = m;
+  document.getElementById(`${t}-m-th`).classList.toggle('active', m==='threshold');
+  document.getElementById(`${t}-m-dd`).classList.toggle('active', m==='dd');
+  document.getElementById(`${t}-dd`).style.display = m==='dd' ? '' : 'none';
+  ['threshold','reward'].forEach(f=>{ const el = document.getElementById(`${t}-${f}`); if (el) el.closest('.fg').style.display = m==='dd' ? 'none' : ''; });
+  const cl = document.getElementById(`${t}-comp`).closest('.fg').querySelector('label');
+  cl.textContent = m==='dd' ? '存款保險：保證最低拿到 ($)' : (t==='t3' ? '破產全額補償 ($)' : '破產補償 ($)');
+  schedulePreview();
+}
+function readModel(t){
+  const num = (id, d) => { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? d : v; };
+  cfg[t].R = num(`${t}-R`, 2); cfg[t].L = num(`${t}-L`, 0.5);
+  cfg[t].reserve_pct = num(`${t}-reserve`, 50)/100;
+  cfg[t].impatient_count = parseInt(document.getElementById(`${t}-imp`).value)||0;
+  cfg[t].suspend_after = parseInt(document.getElementById(`${t}-suspend`).value)||0;
+  cfg[t].label = document.getElementById(`${t}-label`).value.trim();
+}
+let previewTimer = null;
+function schedulePreview(){ clearTimeout(previewTimer); previewTimer = setTimeout(previewAll, 250); }
+async function previewAll(){
+  readForm();
+  for (const t of ['t1','t2','t3']) {
+    if (t==='t3' && !cfg.t3_enabled) continue;
+    try {
+      const res = await fetch('/api/bank/payoff-table', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({treatment: cfg[t], deposit: cfg.deposit, group_size: cfg.group_size})});
+      const rows = (await res.json()).rows || [];
+      const c = (v, o) => `<td style="${v>o+1e-9?'color:var(--green);font-weight:600;':''}">${(+v).toFixed(2).replace(/\.00$/,'')}</td>`;
+      document.getElementById(`${t}-table`).innerHTML = `<table class="pt">
+        <tr><th>其他人提款</th>${rows.map(r=>`<th>${r.others}</th>`).join('')}</tr>
+        <tr><th>提款</th>${rows.map(r=>c(r.withdraw, r.wait)).join('')}</tr>
+        <tr><th>等待</th>${rows.map(r=>c(r.wait, r.withdraw)).join('')}</tr></table>`;
+    } catch (e) {}
+  }
+}
+function setVal(id, v){ const el = document.getElementById(id); if (el) el.value = v; }
+// 論文設定：Balkenborg, Kaplan & Miller（Exeter）三個 treatment
+function applyPaperPreset(){
+  const g = parseInt(document.getElementById('i-group').value)||6;
+  const imp = Math.floor(g/2), patient = g - imp;
+  const Lc = Math.ceil(1000/patient)/1000;   // 無條件進位，避免 1/3 → 0.333 造成差一分錢「今天就倒」
+  const P = {
+    t1:{label:'正常情況', R:2, L:0.5, suspend:0, h:'🅰 Treatment 1（正常情況）'},
+    t2:{label:'信用緊縮', R:1.1, L:Lc, suspend:0, h:'🅱 Treatment 2（信用緊縮）'},
+    t3:{label:'信用緊縮＋暫停兌付', R:1.1, L:Lc, suspend:imp, h:'🅲 Treatment 3（信用緊縮＋暫停兌付）'},
+  };
+  setT3(true);
+  for (const t of ['t1','t2','t3']) {
+    const p = P[t];
+    setModel(t, 'dd');
+    setVal(`${t}-R`, p.R); setVal(`${t}-L`, p.L); setVal(`${t}-reserve`, 50); setVal(`${t}-imp`, imp);
+    setVal(`${t}-suspend`, p.suspend); setVal(`${t}-label`, p.label);
+    setVal(`${t}-comp`, 0); setVal(`${t}-forced`, 0);
+    if (t==='t3') setVal('t3-premium', 0);
+    const h = t==='t3' ? document.querySelector('#t3-config').closest('.card').querySelector('.card-title') : document.querySelector(`.tcard.${t} h4`);
+    if (h) h.textContent = p.h;
+  }
+  schedulePreview();
+}
+document.querySelector('.tcard.t1 #t1-comp').closest('.row2').insertAdjacentHTML('afterend', modelBlock('t1'));
+document.querySelector('.tcard.t2 #t2-comp').closest('.row2').insertAdjacentHTML('afterend', modelBlock('t2'));
+document.getElementById('t3-premium').closest('.row2').insertAdjacentHTML('afterend', modelBlock('t3'));
+document.getElementById('screen-setup').addEventListener('input', schedulePreview);
+schedulePreview();
 
 async function createRoom(){
   readForm();
