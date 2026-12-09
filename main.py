@@ -56,6 +56,8 @@ import bank_ceo
 
 import cb_governor
 
+import binomial_puzzle
+
 
 
 app = FastAPI(title="囚犯困境 API")
@@ -69,6 +71,8 @@ app.include_router(options_puzzle.router)
 app.include_router(bank_ceo.router)
 
 app.include_router(cb_governor.router)
+
+app.include_router(binomial_puzzle.router)
 
 
 

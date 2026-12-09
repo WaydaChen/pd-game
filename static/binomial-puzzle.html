@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>選擇權定價程式拼圖 Option Pricing Code Puzzle</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f4ef; --card:#fff; --ink:#1f2328; --muted:#6b6f76; --line:#e3e0d8;
+  --accent:#1d4e89; --accent-soft:#e7eef8; --good:#1f7a4d; --good-soft:#e5f4ec;
+  --warn:#b26a00; --warn-soft:#fdf1dc; --bad:#b3261e; --bad-soft:#fbe7e5;
+  --lock:#eceae4; --hl:#ffe08a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;line-height:1.6}
+.hidden{display:none !important}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+header h1{font-size:20px;margin:0}
+.sub{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer;font-family:inherit;font-size:14px;color:var(--ink)}
+.tab.on{border-color:var(--accent);background:var(--accent);color:#fff}
+.tab .st{margin-left:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 8px}
+.muted{color:var(--muted);font-size:14px}
+.params{background:var(--accent-soft);border-radius:8px;padding:6px 10px;font-size:14px;display:inline-block;margin-top:4px}
+.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+.prog{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:8px;align-items:stretch}
+.num{width:26px;flex:none;font-size:12px;color:var(--muted);text-align:right;padding-top:9px;font-variant-numeric:tabular-nums}
+.ind1{margin-left:22px}.ind2{margin-left:44px}
+.locked,.slot,.blk{border-radius:10px;padding:7px 10px;flex:1;min-width:0}
+.locked{background:var(--lock);border:1px solid var(--line);color:#4a4d55}
+.locked .zh::before{content:"🔒 ";font-size:12px}
+.slot{border:2px dashed #c9c5ba;background:#fcfbf8;cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font-size:14px}
+.slot.sel{border-color:var(--accent);background:var(--accent-soft)}
+.slot.filled{border-style:solid;border-color:var(--accent);background:#fff;color:var(--ink);display:block}
+.slot.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.zh{font-size:15px;font-weight:500}
+code,.code{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;color:#3b4a6b;white-space:pre-wrap;word-break:break-word}
+.code{display:block;margin-top:2px}
+body.nocode .code{display:none}
+.pool{display:flex;flex-direction:column;gap:6px}
+.blk{border:1.5px solid var(--line);background:#fff;cursor:pointer;text-align:left;font-family:inherit;color:var(--ink);width:100%}
+.blk:hover{border-color:var(--accent);background:var(--accent-soft)}
+.blk.used{display:none}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{appearance:none;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:10px;padding:9px 16px;font-size:15px;font-family:inherit;cursor:pointer;font-weight:500}
+.btn.ghost{background:#fff;color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.toggle{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer}
+.msg{border-radius:10px;padding:10px 12px;margin:10px 0;font-size:15px}
+.msg.ok{background:var(--good-soft);color:var(--good)}
+.msg.no{background:var(--bad-soft);color:var(--bad)}
+.msg.hint{background:var(--warn-soft);color:#6b4300;border-left:3px solid var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+td,th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:right;font-variant-numeric:tabular-nums}
+th{color:var(--muted);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+.viz{width:100%;overflow-x:auto}
+svg text{font-family:"Noto Sans TC",system-ui,sans-serif}
+.legend{font-size:13px;color:var(--muted);margin-top:4px}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.stats b{color:var(--ink)}
+/* 拖拉 */
+.slot.filled,.blk{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.dragging{opacity:.35}
+body.dragging-on,body.dragging-on *{cursor:grabbing !important}
+.slot.over{border-color:var(--good) !important;background:var(--good-soft) !important}
+#poolCard.over{outline:2px dashed var(--accent);outline-offset:-4px}
+.ghost{position:fixed;z-index:1000;pointer-events:none;background:#fff;border:2px solid var(--accent);border-radius:10px;padding:7px 10px;box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:.95}
+/* 上方身分列 */
+#topBar{background:#1f2430;color:#f6f1e7;font-size:13px;padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}
+#topBar b{font-weight:700}
+#topBar button{font:inherit;border:1px solid rgba(255,255,255,.3);background:transparent;color:#f6f1e7;border-radius:999px;padding:4px 12px;cursor:pointer;margin-left:6px}
+#topBar .lang button.on{background:#f6f1e7;color:#1f2430;border-color:#f6f1e7;font-weight:700}
+/* 登入 */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+#login .card{max-width:440px;width:100%;padding:26px 24px}
+#login h1{font-size:24px;margin:0 0 2px}
+.lab{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 8px}
+.langs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.langs button{font:inherit;border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 8px;cursor:pointer;font-size:16px;font-weight:700;color:var(--muted)}
+.langs button small{display:block;font-size:12px;font-weight:400}
+.langs button.on{border-color:var(--accent);color:var(--accent)}
+#login label{display:block;font-size:13px;font-weight:700;margin:0 0 4px}
+#login input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;margin-bottom:14px}
+#login input:focus{outline:none;border-color:var(--accent)}
+#login .btn{width:100%;padding:12px}
+.err{color:var(--bad);font-size:13px;min-height:1.2em;margin:8px 0 0}
+.roundTag{display:inline-block;font-size:13px;font-weight:700;background:var(--accent-soft);border-radius:999px;padding:3px 12px;margin:4px 0 16px}
+</style>
+</head>
+<body>
+
+<!-- 登入：語言 + 系級學號姓名 -->
+<div id="login" class="hidden">
+  <div class="card">
+    <h1 id="lTitle"></h1>
+    <p class="sub" id="lSub" style="margin:0 0 6px"></p>
+    <p class="sub" id="lRule" style="margin:0 0 6px;color:var(--warn)"></p>
+    <span class="roundTag hidden" id="roundTag"></span>
+    <p class="lab">選擇語言 Language</p>
+    <div class="langs">
+      <button type="button" data-lang="zh">中文版<small>Chinese</small></button>
+      <button type="button" data-lang="en">English<small>英文版</small></button>
+    </div>
+    <form id="form" autocomplete="on">
+      <label for="dept" id="lDept"></label><input id="dept" maxlength="40">
+      <label for="sid" id="lSid"></label><input id="sid" maxlength="20" autocapitalize="characters">
+      <label for="name" id="lName"></label><input id="name" maxlength="40">
+      <button class="btn" id="goBtn" type="submit"></button>
+      <p class="err" id="err"></p>
+    </form>
+  </div>
+</div>
+
+<!-- 遊戲 -->
+<div id="game" class="hidden">
+<div id="topBar">
+  <div id="who"></div>
+  <div><span class="lang"><button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">EN</button></span><button type="button" id="outBtn"></button></div>
+</div>
+<div class="wrap">
+  <header>
+    <h1 id="hTitle"></h1>
+    <span class="sub" id="hSub"></span>
+  </header>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="card" id="introCard"></div>
+
+  <div class="cols">
+    <div>
+      <div class="card">
+        <h2 id="tProg"></h2>
+        <p class="muted" style="margin:0 0 8px" id="tProgHelp"></p>
+        <div class="prog" id="prog"></div>
+        <div class="bar">
+          <button class="btn" id="checkBtn"></button>
+          <button class="btn ghost" id="hintBtn"></button>
+          <button class="btn ghost" id="clearBtn"></button>
+          <label class="toggle"><input type="checkbox" id="codeToggle" checked> <span id="tShowCode"></span></label>
+        </div>
+        <div id="feedback"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2 id="vizTitle"></h2>
+        <div class="viz" id="viz"></div>
+        <div class="legend" id="vizLegend"></div>
+      </div>
+      <div class="card" id="poolCard">
+        <h2 id="tPool"></h2>
+        <p class="muted" style="margin:0 0 8px" id="tPoolHelp"></p>
+        <div class="pool" id="pool"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" id="resultCard" style="display:none"></div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (x, d=4) => (x === null || x === undefined) ? '—' : Number(x).toFixed(d);
+
+// ── 哪一個遊戲：同一個頁面檔服務 /binomial-puzzle 和 /montecarlo-puzzle ──
+const GAME = location.pathname.indexOf('montecarlo') >= 0 ? 'montecarlo' : 'binomial';
+const API = '/api/binpuzzle/' + GAME;
+const GAME_TX = {
+  binomial: {
+    zh:{title:'🌳 二元樹選擇權定價拼圖', sub:'把片段放進正確的格子，組出用二元樹算選擇權價格的程式'},
+    en:{title:'🌳 Binomial Tree Option Pricing Puzzle', sub:'Put the pieces in the right slots to build a program that prices an option with a binomial tree'},
+  },
+  montecarlo: {
+    zh:{title:'🎲 蒙地卡羅選擇權定價拼圖', sub:'把片段放進正確的格子，組出用蒙地卡羅模擬算選擇權價格的程式'},
+    en:{title:'🎲 Monte Carlo Option Pricing Puzzle', sub:'Put the pieces in the right slots to build a program that prices an option by Monte Carlo simulation'},
+  },
+};
+document.title = GAME_TX[GAME].zh.title.slice(3) + ' ' + GAME_TX[GAME].en.title.slice(3);
+
+// ── 文字 ─────────────────────────────────────────────────────────────
+const TX = {
+  zh: {
+    colon:'：',
+    rule:(l,f,c)=>`登入就完成點名，得 ${l} 分；過關最高 ${f} 分，每用一次提示扣 ${c} 分（最低 ${l} 分）。`,
+    signedIn:'已簽到', ifPass:s=>`過關可得 ${s}`,
+    dept:'系級', sid:'學號', name:'姓名', deptPh:'例：財金三', sidPh:'例：B11012345', go:'開始',
+    need:'請填寫系級、學號、姓名', net:'連線失敗，請再試一次', round:'本輪：', out:'換人 / 登出',
+    roundGone:'你登入的那一輪已經關閉，請重新登入進入目前這一輪。',
+    nameErr:m=>`這個學號已經由「${m}」登記，姓名不符。請確認學號和姓名（要跟第一次登記時一樣）；如果真的是你，請找老師處理。`,
+    prog:'程式',
+    progHelp:'把右邊的片段拖進空格（或先點空格、再點片段）。已填的格子可以上下拖拉互換位置，拖回片段區或點一下就拿回去。灰色 🔒 的是固定好的迴圈。',
+    check:'檢查', clear:'清空', showCode:'顯示 Python 程式碼', pool:'片段', poolHelp:'有些片段是錯的，用不到。',
+    params:'參數：', empty:'（空格）', pickHere:'← 選一個片段放進來',
+    hintBtn:(c,n)=>`提示（用 1 ★，過關分數 −${c}，剩 ${n} ★）`, hintFree:'提示（已過關，不扣分）', hintNone:'提示（星星用完了）',
+    attempts:'檢查次數', hintsHere:'這關用了提示', times:'次', solved:'✅ 已過關', stars:'提示星星', score:'分數',
+    hintSlot:n=>`第 ${n} 格放錯了片段。`, noStars:'提示星星已經用完了。',
+    ok:s=>`✅ 正確！三組參數都算出一樣的價格。目前分數 ${s}。`,
+    wrongBin:'❌ 程式跑得動，但算出來的價格不對。看看右邊的樹，紅色的節點跟正確值不一樣。',
+    wrongMc:'❌ 程式跑得動，但算出來的價格不對。看看右邊的股價分布，平均對不對。',
+    set:i=>`第 ${i} 組參數`, yours:'你的價格', correct:'正確價格', error:'錯誤',
+    treeTitle:N=>`二元樹（N = ${N}）`, step:i=>`第 ${i} 期`, shouldBe:'應為',
+    treeLegend0:'每個節點：S = 股價、V = 選擇權價值。把滑鼠移到片段上，看它算的是哪些節點。按「檢查」後會填入你的程式算出的 V。',
+    treeLegendY:'綠色 = 跟正確值一樣，紅色 = 不一樣。往上一格 = 多漲一次。', treeLegendNo:'程式沒有跑完，沒辦法畫出你的樹。',
+    histTitle:'模擬的到期股價分布', histEmpty:'按「檢查」之後，這裡會畫出你的程式模擬出來的 2000 個到期股價 S_T。',
+    histLegend:(m,f)=>`藍色 = 到期時價內（S_T > K），只有這些路徑有 payoff。<br>你模擬的 S_T 平均 = <b>${m}</b>；風險中立下應接近 S0·e^(rT) = <b>${f}</b>。`,
+    bsTitle:'🎉 跟 Black-Scholes 比一比', method:'方法', price:'價格', yourTree:'二元樹 N = 4（你的程式）',
+    bigTree:N=>`二元樹 N = ${N}（同一支程式，只改 N）`, bsFormula:'Black-Scholes 公式',
+    bsNote:'期數越多，二元樹就越接近 Black-Scholes。想用模擬的方法算同一個選擇權，可以接著玩「蒙地卡羅選擇權定價拼圖」。',
+    mcTitle:'🎉 模擬次數越多，越接近答案',
+    mcNote:(y,b)=>`你的程式（M = 2000）算出 <b>${y}</b>，Black-Scholes 是 <b>${b}</b>。差距來自模擬的隨機誤差。下圖用同一支程式改變模擬次數 M：藍線是估計值，淺藍帶是 95% 信賴區間。`,
+    mcNote2:'M 變成 4 倍，信賴區間才縮小一半（誤差 ∝ 1/√M）。', convX:'模擬次數 M',
+  },
+  en: {
+    colon:': ',
+    rule:(l,f,c)=>`Logging in takes attendance and earns ${l} points. Solving the puzzle earns up to ${f}; each hint costs ${c} points (never below ${l}).`,
+    signedIn:'attendance recorded', ifPass:s=>`${s} if you solve it`,
+    dept:'Department / Year', sid:'Student ID', name:'Name', deptPh:'e.g. Finance, Year 3', sidPh:'e.g. B11012345', go:'Start',
+    need:'Please fill in department, student ID and name', net:'Connection failed, please try again', round:'Session: ', out:'Switch user',
+    roundGone:'The session you logged into has been closed. Please log in again to join the current one.',
+    nameErr:m=>`This student ID is already registered to "${m}" and the name does not match. Check your ID and name (they must match your first registration); if this really is you, ask your teacher.`,
+    prog:'Program',
+    progHelp:'Drag a piece from the right into a slot (or click a slot, then a piece). Drag filled slots up or down to swap them; drag one back to the pieces, or click it, to take it out. Grey 🔒 lines are fixed loops.',
+    check:'Check', clear:'Clear', showCode:'Show Python code', pool:'Pieces', poolHelp:'Some pieces are wrong and are not needed.',
+    params:'Parameters: ', empty:'(empty slot)', pickHere:'← pick a piece to put here',
+    hintBtn:(c,n)=>`Hint (uses 1 ★, −${c} pts if solved, ${n} ★ left)`, hintFree:'Hint (level solved, free)', hintNone:'Hint (no stars left)',
+    attempts:'Checks', hintsHere:'Hints used on this level', times:'', solved:'✅ Solved', stars:'Hint stars', score:'Score',
+    hintSlot:n=>`Slot ${n} has the wrong piece. `, noStars:'You have used all your hint stars.',
+    ok:s=>`✅ Correct! All three parameter sets give the same price. Current score: ${s}.`,
+    wrongBin:'❌ The program runs, but the price is wrong. Look at the tree on the right: red nodes differ from the correct values.',
+    wrongMc:'❌ The program runs, but the price is wrong. Look at the price distribution on the right: is the mean right?',
+    set:i=>`Parameter set ${i}`, yours:'Your price', correct:'Correct price', error:'Error',
+    treeTitle:N=>`Binomial tree (N = ${N})`, step:i=>`Step ${i}`, shouldBe:'should be',
+    treeLegend0:'Each node: S = stock price, V = option value. Hover over a piece to see which nodes it computes. After you press "Check", the V values from your program appear here.',
+    treeLegendY:'Green = matches the correct value, red = does not. One row up = one more up-move.', treeLegendNo:'Your program did not finish, so your tree cannot be drawn.',
+    histTitle:'Simulated stock prices at expiry', histEmpty:'After you press "Check", this shows the 2000 expiry prices S_T your program simulated.',
+    histLegend:(m,f)=>`Blue = in the money at expiry (S_T > K); only these paths pay off.<br>Mean of your simulated S_T = <b>${m}</b>; under risk neutrality it should be close to S0·e^(rT) = <b>${f}</b>.`,
+    bsTitle:'🎉 Compare with Black-Scholes', method:'Method', price:'Price', yourTree:'Binomial tree N = 4 (your program)',
+    bigTree:N=>`Binomial tree N = ${N} (same program, only N changed)`, bsFormula:'Black-Scholes formula',
+    bsNote:'The more steps, the closer the binomial tree gets to Black-Scholes. To price the same option by simulation, try the Monte Carlo Option Pricing Puzzle next.',
+    mcTitle:'🎉 More simulations, closer to the answer',
+    mcNote:(y,b)=>`Your program (M = 2000) gives <b>${y}</b>; Black-Scholes gives <b>${b}</b>. The gap is random simulation error. The chart below runs the same program with different M: the blue line is the estimate, the light band its 95% confidence interval.`,
+    mcNote2:'Making M 4 times larger only halves the confidence interval (error ∝ 1/√M).', convX:'Number of simulations M',
+  },
+};
+let lang = 'zh';
+const T = () => Object.assign({}, TX[lang], GAME_TX[GAME][lang]);
+
+// ── 狀態 ─────────────────────────────────────────────────────────────
+const SKEY = 'binpuzzle-session:' + GAME;
+let sess = null, rec = null, round = null;
+let levels = [], L = null, slots = [], sel = 0, lastCheck = null;
+const ls = {
+  get(k){ try { return JSON.parse(localStorage.getItem('binpz:'+k)) } catch(e){ return null } },
+  set(k,v){ try { localStorage.setItem('binpz:'+k, JSON.stringify(v)) } catch(e){} }
+};
+function lvState(lid){ return (rec && rec.levels && rec.levels[lid]) || {attempts:0, hints:0, solved:false}; }
+// 沒過關：顯示簽到分數和「過關可得」；過關：顯示分數
+function scoreText(){
+  if (!rec) return '';
+  if (rec.passed) return String(rec.score);
+  const ifPass = Math.max(L.score_min, L.score_full - L.hint_cost * rec.hints_used);
+  const t = T(), en = lang === 'en';
+  return `${rec.score}</b>${en ? ' (' : '（'}${t.signedIn}${en ? ', ' : '，'}${t.ifPass(ifPass)}${en ? ')' : '）'}<b>`;
+}
+function starsStr(){
+  const total = (L && L.hint_stars) || 8, left = rec ? rec.stars_left : total;
+  return '★'.repeat(left) + '☆'.repeat(Math.max(0, total - left));
+}
+
+async function api(path, body){
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : undefined);
+  let d = null; try { d = await r.json(); } catch(e){}
+  if (!r.ok) { const e = new Error(errText(d && d.detail)); e.code = d && d.detail && d.detail.code; throw e; }
+  return d;
+}
+function errText(d){
+  if (d && d.code === 'name_mismatch') return T().nameErr(d.masked);
+  if (d && d.code === 'round_gone') return T().roundGone;
+  if (d && d.code === 'no_stars') return T().noStars;
+  return typeof d === 'string' ? d : T().net;
+}
+const ident = () => ({dept:sess.dept, sid:sess.sid, name:sess.name, round:(round && round.id) || '', lang});
+
+// ── 語言 ─────────────────────────────────────────────────────────────
+function applyStatic(){
+  const t = T();
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
+  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  $('lTitle').textContent = t.title; $('lSub').textContent = t.sub; $('lRule').textContent = t.rule(60, 100, 5);
+  $('lDept').textContent = t.dept; $('lSid').textContent = t.sid; $('lName').textContent = t.name;
+  $('dept').placeholder = t.deptPh; $('sid').placeholder = t.sidPh; $('goBtn').textContent = t.go;
+  $('hTitle').textContent = t.title; $('hSub').textContent = t.sub; $('outBtn').textContent = t.out;
+  $('tProg').textContent = t.prog; $('tProgHelp').textContent = t.progHelp;
+  $('checkBtn').textContent = t.check; $('clearBtn').textContent = t.clear; $('tShowCode').textContent = t.showCode;
+  $('tPool').textContent = t.pool; $('tPoolHelp').textContent = t.poolHelp;
+  showRound(); renderWho();
+}
+async function setLang(l){
+  if (l === lang) return;
+  lang = l; ls.set('lang', lang);
+  applyStatic();
+  if (!$('game').classList.contains('hidden')) {
+    levels = await api(API + '/levels?lang=' + lang);
+    if (L) await loadLevel(L.id, true);
+  }
+}
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+
+// ── 登入 ─────────────────────────────────────────────────────────────
+function showRound(){
+  $('roundTag').classList.toggle('hidden', !round);
+  if (round) $('roundTag').textContent = '📋 ' + T().round + round.name;
+}
+function renderWho(){
+  if (!sess) return;
+  $('who').innerHTML = `${round ? '📋 ' + esc(round.name) + '　' : ''}👤 ${esc(sess.dept)}　<b>${esc(sess.sid)}</b>　${esc(sess.name)}`;
+}
+async function refreshRound(){
+  try { round = (await api(API + '/round')).round; } catch(e){ round = null; }
+  showRound();
+}
+function showLogin(msg){
+  $('game').classList.add('hidden'); $('login').classList.remove('hidden');
+  $('err').textContent = msg || '';
+  refreshRound();
+}
+async function enter(s, rid){
+  const d = await api(API + '/login', {dept:s.dept, sid:s.sid, name:s.name, round:rid || '', lang});
+  sess = {dept:s.dept, sid:d.sid, name:s.name}; rec = d.record; round = d.round;
+  try { sessionStorage.setItem(SKEY, JSON.stringify(Object.assign({round}, sess))); } catch(e){}
+  ls.set('who', sess);
+  $('login').classList.add('hidden'); $('game').classList.remove('hidden');
+  applyStatic();
+  levels = await api(API + '/levels?lang=' + lang);
+  const last = ls.get('level:' + GAME);
+  await loadLevel(levels.some(l => l.id === last) ? last : levels[0].id);
+}
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const s = {dept:$('dept').value.trim(), sid:$('sid').value.trim(), name:$('name').value.trim()};
+  $('err').textContent = '';
+  if (!s.dept || !s.sid || !s.name) { $('err').textContent = T().need; return; }
+  $('goBtn').disabled = true;
+  try { await enter(s); } catch(err){ $('err').textContent = err.message; }
+  finally { $('goBtn').disabled = false; }
+});
+$('outBtn').onclick = () => {
+  try { sessionStorage.removeItem(SKEY); } catch(e){}
+  sess = null; rec = null; L = null;
+  $('dept').value = ''; $('sid').value = ''; $('name').value = '';
+  showLogin();
+};
+// 登入失效（輪次關閉等）就回登入畫面
+function handleAuthError(e){
+  if (e.code === 'round_gone' || e.code === 'name_mismatch') {
+    try { sessionStorage.removeItem(SKEY); } catch(_){}
+    showLogin(e.message);
+    return true;
+  }
+  return false;
+}
+
+// ── 關卡 ─────────────────────────────────────────────────────────────
+function renderTabs(){
+  $('tabs').innerHTML = levels.map(l =>
+    `<button class="tab ${L && L.id===l.id?'on':''}" data-id="${l.id}">${esc(l.part)}${T().colon}${esc(l.title)}<span class="st">${lvState(l.id).solved?'✅':''}</span></button>`
+  ).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => loadLevel(b.dataset.id));
+  $('tabs').classList.toggle('hidden', levels.length <= 1);  // 只有一關就不顯示分頁
+}
+
+// keep = 切換語言時保留目前的排列與片段順序
+async function loadLevel(lid, keep){
+  const prev = L, order = keep && prev ? prev.pool.map(b => b.id) : null;
+  L = await api(API + '/level/' + lid + '?lang=' + lang);
+  if (order) L.pool.sort((a,b) => order.indexOf(a.id) - order.indexOf(b.id));
+  ls.set('level:' + GAME, lid);
+  if (!keep) { slots = L.items.filter(it => 'slot' in it).map(() => null); sel = 0; }
+  lastCheck = keep ? lastCheck : null;
+  $('feedback').innerHTML = ''; if (!keep) $('resultCard').style.display = 'none';
+  $('introCard').innerHTML = `<h2>${esc(L.title)}</h2>
+    <div>${esc(L.intro)}</div><div class="params">${T().params}${esc(L.params_text)}</div>
+    <div class="stats" id="stats" style="margin-top:8px"></div>`;
+  renderTabs(); render();
+  if (keep && lastCheck && lastCheck.ok) showResult(lastCheck);
+}
+
+function blockById(id){ return L.pool.find(b => b.id === id); }
+
+function render(){
+  const t = T();
+  let k = 0, html = '';
+  L.items.forEach(it => {
+    if ('slot' in it) {
+      const i = k++, b = slots[i] && blockById(slots[i]);
+      const wrong = lastCheck && lastCheck.wrongSlot === i+1;
+      html += `<div class="row ind${it.slot}"><div class="num">${i+1}</div>
+        <div class="slot ${b?'filled':''} ${sel===i?'sel':''} ${wrong?'wrong':''}" data-i="${i}" ${b&&b.focus?`data-focus="${b.focus}"`:''}>
+        ${b ? `<div class="zh">${esc(b.text)}</div><span class="code">${esc(b.code)}</span>` : (sel===i ? t.pickHere : t.empty)}
+        </div></div>`;
+    } else {
+      html += `<div class="row ind${it.ind}"><div class="num"></div>
+        <div class="locked"><div class="zh">${esc(it.text)}</div><span class="code">${esc(it.lock)}</span></div></div>`;
+    }
+  });
+  $('prog').innerHTML = html;
+  $('prog').querySelectorAll('.slot').forEach(el => {
+    el.onclick = () => {
+      if (justDragged) return;
+      const i = +el.dataset.i;
+      if (slots[i]) slots[i] = null;
+      sel = i; render();
+    };
+    bindFocus(el);
+  });
+  $('pool').innerHTML = L.pool.map(b => `<button class="blk ${slots.includes(b.id)?'used':''}" data-id="${b.id}" ${b.focus?`data-focus="${b.focus}"`:''}>
+      <div class="zh">${esc(b.text)}</div><span class="code">${esc(b.code)}</span></button>`).join('');
+  $('pool').querySelectorAll('.blk').forEach(el => {
+    el.onclick = () => { if (!justDragged) place(el.dataset.id); };
+    bindFocus(el);
+  });
+  const p = lvState(L.id);
+  $('stats').innerHTML = `<span>${t.attempts} <b>${p.attempts}</b></span><span>${t.hintsHere} <b>${p.hints}</b> ${t.times}</span>${p.solved?`<span><b style="color:var(--good)">${t.solved}</b></span>`:''}
+    <span>${t.stars} <b style="color:var(--warn);letter-spacing:1px">${starsStr()}</b></span><span>${t.score} <b>${scoreText()}</b></span>`;
+  $('checkBtn').disabled = slots.some(s => !s);
+  const hb = $('hintBtn'), left = rec ? rec.stars_left : 0;
+  if (p.solved) { hb.textContent = t.hintFree; hb.disabled = false; }
+  else if (left > 0) { hb.textContent = t.hintBtn(L.hint_cost, left); hb.disabled = false; }
+  else { hb.textContent = t.hintNone; hb.disabled = true; }
+  drawViz();
+}
+
+function place(id){
+  if (sel === null || sel === undefined || sel < 0 || sel >= slots.length) sel = slots.findIndex(s => !s);
+  if (sel < 0) return;
+  slots[sel] = id;
+  sel = slots.findIndex(s => !s);
+  render();
+}
+
+// ── 拖拉（滑鼠與觸控都用 pointer events）──────────────────────────
+// 片段 → 格子：放進去（原本的片段回到片段區）
+// 格子 → 格子：兩格互換
+// 格子 → 片段區：拿回去
+let drag = null, justDragged = false;
+function dragSrc(t){
+  const s = t.closest('.slot.filled');
+  if (s) return {el:s, from:'slot', i:+s.dataset.i, id:slots[+s.dataset.i]};
+  const b = t.closest('.blk');
+  if (b) return {el:b, from:'pool', id:b.dataset.id};
+  return null;
+}
+function dropTarget(x, y){
+  const u = document.elementFromPoint(x, y);
+  if (!u) return null;
+  return u.closest('.slot') || (drag.from === 'slot' ? u.closest('#poolCard') : null);
+}
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || drag || !L) return;
+  const src = dragSrc(e.target);
+  if (src) drag = Object.assign(src, {x:e.clientX, y:e.clientY, ghost:null, over:null});
+});
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX-drag.x, e.clientY-drag.y) < 6) return;
+    const r = drag.el.getBoundingClientRect();
+    const g = drag.el.cloneNode(true);
+    g.className = 'ghost';
+    g.style.width = r.width + 'px';
+    drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
+    document.body.appendChild(g);
+    drag.ghost = g;
+    drag.el.classList.add('dragging');
+    document.body.classList.add('dragging-on');
+  }
+  e.preventDefault();
+  drag.ghost.style.left = (e.clientX - drag.dx) + 'px';
+  drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
+  const t = dropTarget(e.clientX, e.clientY);
+  if (t !== drag.over) {
+    if (drag.over) drag.over.classList.remove('over');
+    if (t) t.classList.add('over');
+    drag.over = t;
+  }
+  if (e.clientY < 60) window.scrollBy(0, -12);
+  else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+});
+function endDrag(e, cancel){
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.ghost) return;               // 沒移動 = 一般點擊，交給 onclick
+  d.ghost.remove();
+  document.body.classList.remove('dragging-on');
+  if (d.over) d.over.classList.remove('over');
+  justDragged = true; setTimeout(() => { justDragged = false; }, 0);
+  const t = cancel ? null : d.over;
+  if (t && t.classList.contains('slot')) {
+    const ti = +t.dataset.i;
+    if (d.from === 'slot') { if (ti !== d.i) [slots[d.i], slots[ti]] = [slots[ti], slots[d.i]]; }
+    else slots[ti] = d.id;
+    sel = slots.findIndex(s => !s);
+  } else if (t && d.from === 'slot') {
+    slots[d.i] = null; sel = d.i;
+  }
+  render();
+}
+document.addEventListener('pointerup', e => endDrag(e, false));
+document.addEventListener('pointercancel', e => endDrag(e, true));
+
+// 滑過片段時，樹上相關節點亮起來
+let focusNow = null;
+function bindFocus(el){
+  if (!el.dataset.focus) return;
+  el.addEventListener('mouseenter', () => { focusNow = el.dataset.focus; drawViz(); });
+  el.addEventListener('mouseleave', () => { focusNow = null; drawViz(); });
+}
+
+// ── 檢查與提示（過關、提示星星都由伺服器記錄）────────────────────
+async function check(){
+  const t = T();
+  let res;
+  try { res = await api(API + '/check', Object.assign(ident(), {level:L.id, slots})); }
+  catch(e){ if (!handleAuthError(e)) $('feedback').innerHTML = `<div class="msg no">${esc(e.message)}</div>`; return; }
+  lastCheck = res; rec = res.record;
+  let msg;
+  if (res.ok) msg = `<div class="msg ok">${t.ok(rec.score)}</div>`;
+  else if (res.error) msg = `<div class="msg no">❌ ${esc(res.error)}</div>`;
+  else msg = `<div class="msg no">${L.kind==='binomial' ? t.wrongBin : t.wrongMc}</div>`;
+  const rows = res.tests.map((x,i) => `<tr><td>${t.set(i+1)}</td><td>${fmt(x.yours)}</td><td>${fmt(x.correct)}</td><td>${x.ok?'✅':'❌'}</td></tr>`).join('');
+  $('feedback').innerHTML = msg + `<table><tr><th></th><th>${t.yours}</th><th>${t.correct}</th><th></th></tr>${rows}</table>`;
+  renderTabs(); render();
+  if (res.ok) showResult(res); else $('resultCard').style.display = 'none';
+}
+
+async function hint(){
+  let r;
+  try { r = await api(API + '/hint', Object.assign(ident(), {level:L.id, slots: slots.map(s => s || '')})); }
+  catch(e){ if (!handleAuthError(e)) $('feedback').insertAdjacentHTML('afterbegin', `<div class="msg no">${esc(e.message)}</div>`); return; }
+  rec = r.record;
+  lastCheck = Object.assign({}, lastCheck || {}, {wrongSlot: r.slot});
+  render();
+  $('feedback').insertAdjacentHTML('afterbegin', `<div class="msg hint">💡 ${r.slot ? T().hintSlot(r.slot) : ''}${esc(r.hint)}</div>`);
+}
+
+$('checkBtn').onclick = check;
+$('hintBtn').onclick = hint;
+$('clearBtn').onclick = () => { slots = slots.map(() => null); sel = 0; lastCheck = null; $('feedback').innerHTML=''; render(); };
+$('codeToggle').onchange = () => { document.body.classList.toggle('nocode', !$('codeToggle').checked); ls.set('showCode', $('codeToggle').checked); };
+
+// ── 視覺化 ────────────────────────────────────────────────────────
+function drawViz(){
+  if (!L) return;
+  if (L.kind === 'binomial') drawTree(); else drawHist();
+}
+
+function treeS(){
+  const P = L.params, dt = P.T/P.N, u = Math.exp(P.sigma*Math.sqrt(dt));
+  const S = [];
+  for (let i=0;i<=P.N;i++){ S.push([]); for (let j=0;j<=i;j++) S[i].push(P.S0*Math.pow(u,j)*Math.pow(1/u,i-j)); }
+  return S;
+}
+
+function drawTree(){
+  const t = T();
+  $('vizTitle').textContent = t.treeTitle(L.params.N);
+  const N = L.params.N, S = treeS();
+  const Y = lastCheck && lastCheck.tree_yours, C = lastCheck && lastCheck.tree_correct;
+  const W = 560, H = 360, padX = 50, padY = 34;
+  const x = i => padX + i*(W-2*padX)/N;
+  const y = (i,j) => H/2 - (j - i/2)*(H-2*padY)/N;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">`;
+  for (let i=0;i<N;i++) for (let j=0;j<=i;j++){
+    s += `<line x1="${x(i)}" y1="${y(i,j)}" x2="${x(i+1)}" y2="${y(i+1,j+1)}" stroke="#c9c5ba"/>`;
+    s += `<line x1="${x(i)}" y1="${y(i,j)}" x2="${x(i+1)}" y2="${y(i+1,j)}" stroke="#c9c5ba"/>`;
+  }
+  for (let i=0;i<=N;i++) for (let j=0;j<=i;j++){
+    const hl = (focusNow==='terminal' && i===N) || (focusNow==='all' && i<N);
+    const v = Y ? Y[i][j] : null, c = C ? C[i][j] : null;
+    const bad = Y && C && Math.abs(v-c) > 1e-6;
+    const fill = hl ? 'var(--hl)' : bad ? 'var(--bad-soft)' : Y ? 'var(--good-soft)' : '#fff';
+    const stroke = bad ? 'var(--bad)' : hl ? 'var(--warn)' : '#9aa0aa';
+    s += `<rect x="${x(i)-40}" y="${y(i,j)-19}" width="80" height="38" rx="7" fill="${fill}" stroke="${stroke}"/>`;
+    s += `<text x="${x(i)}" y="${y(i,j)-4}" text-anchor="middle" font-size="11" fill="#6b6f76">S ${S[i][j].toFixed(1)}</text>`;
+    s += `<text x="${x(i)}" y="${y(i,j)+12}" text-anchor="middle" font-size="12" font-weight="700" fill="${bad?'#b3261e':'#1f2328'}">V ${v===null?'?':v.toFixed(2)}</text>`;
+    if (bad) s += `<text x="${x(i)}" y="${y(i,j)+30}" text-anchor="middle" font-size="10" fill="#b3261e">${t.shouldBe} ${c.toFixed(2)}</text>`;
+  }
+  for (let i=0;i<=N;i++) s += `<text x="${x(i)}" y="${H-4}" text-anchor="middle" font-size="11" fill="#6b6f76">${t.step(i)}</text>`;
+  s += '</svg>';
+  $('viz').innerHTML = s;
+  $('vizLegend').innerHTML = !lastCheck || !('tests' in lastCheck) ? t.treeLegend0 : (Y ? t.treeLegendY : t.treeLegendNo);
+}
+
+function drawHist(){
+  const t = T();
+  $('vizTitle').textContent = t.histTitle;
+  const P = L.params, ST = (lastCheck && lastCheck.ST_yours) || [];
+  if (!ST.length) {
+    $('viz').innerHTML = `<p class="muted">${t.histEmpty}</p>`;
+    $('vizLegend').innerHTML = '';
+    return;
+  }
+  const W = 560, H = 260, pad = 34, lo = 40, hi = 200, nb = 40, bw = (hi-lo)/nb;
+  const cnt = new Array(nb).fill(0);
+  ST.forEach(v => { const b = Math.floor((v-lo)/bw); if (b>=0 && b<nb) cnt[b]++; });
+  const mx = Math.max(...cnt, 1), sx = v => pad + (v-lo)/(hi-lo)*(W-2*pad);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">`;
+  cnt.forEach((c,b) => {
+    const x0 = lo + b*bw, h = c/mx*(H-2*pad);
+    s += `<rect x="${sx(x0)}" y="${H-pad-h}" width="${(W-2*pad)/nb-1}" height="${h}" fill="${x0>=P.K?'#1d4e89':'#c9c5ba'}"/>`;
+  });
+  s += `<line x1="${sx(P.K)}" y1="${pad-10}" x2="${sx(P.K)}" y2="${H-pad}" stroke="#b3261e" stroke-dasharray="4 3"/>`;
+  s += `<text x="${sx(P.K)+4}" y="${pad-2}" font-size="12" fill="#b3261e">K = ${P.K}</text>`;
+  for (let v=lo; v<=hi; v+=20) s += `<text x="${sx(v)}" y="${H-pad+16}" text-anchor="middle" font-size="11" fill="#6b6f76">${v}</text>`;
+  s += '</svg>';
+  const mean = ST.reduce((a,b)=>a+b,0)/ST.length, fwd = P.S0*Math.exp(P.r*P.T);
+  $('viz').innerHTML = s;
+  $('vizLegend').innerHTML = t.histLegend(mean.toFixed(2), fwd.toFixed(2));
+}
+
+// ── 過關後 ────────────────────────────────────────────────────────
+function showResult(res){
+  const t = T(), c = $('resultCard'); c.style.display = '';
+  if (L.kind === 'binomial') {
+    c.innerHTML = `<h2>${t.bsTitle}</h2>
+      <table><tr><th>${t.method}</th><th>${t.price}</th></tr>
+      <tr><td>${t.yourTree}</td><td>${fmt(res.tests[0].yours)}</td></tr>
+      <tr><td>${t.bigTree(res.big_n.N)}</td><td>${fmt(res.big_n.price)}</td></tr>
+      <tr><td>${t.bsFormula}</td><td>${fmt(res.bs)}</td></tr></table>
+      <p class="muted">${t.bsNote}</p>`;
+  } else {
+    c.innerHTML = `<h2>${t.mcTitle}</h2>
+      <p class="muted">${t.mcNote(fmt(res.tests[0].yours), fmt(res.bs))}</p>
+      <div class="viz" id="conv"></div>
+      <p class="muted">${t.mcNote2}</p>`;
+    drawConv(res.bs);
+  }
+}
+
+function rng(seed){ // mulberry32 + Box-Muller
+  let a = seed >>> 0;
+  const u = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1|a); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14) >>> 0) / 4294967296; };
+  return () => { let x = 0; while (x === 0) x = u(); return Math.sqrt(-2*Math.log(x)) * Math.cos(2*Math.PI*u()); };
+}
+
+function drawConv(bs){
+  const P = L.params, g = rng(42), Ms = [], est = [];
+  const drift = (P.r - 0.5*P.sigma**2)*P.T, vol = P.sigma*Math.sqrt(P.T), df = Math.exp(-P.r*P.T);
+  let sum = 0, sq = 0, n = 0;
+  for (let M = 100; M <= 102400; M *= 2) {
+    while (n < M) { const pay = Math.max(P.S0*Math.exp(drift+vol*g()) - P.K, 0); sum += pay; sq += pay*pay; n++; }
+    const m = sum/n, se = Math.sqrt((sq/n - m*m)/n);
+    Ms.push(M); est.push([df*m, df*1.96*se]);
+  }
+  const W = 560, H = 240, pad = 40, lo = bs - 3, hi = bs + 3;
+  const sx = i => pad + i/(Ms.length-1)*(W-2*pad), sy = v => H-pad - (Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*(H-2*pad);
+  let band = est.map((e,i) => `${sx(i)},${sy(e[0]+e[1])}`).join(' ') + ' ' + est.map((e,i) => `${sx(i)},${sy(e[0]-e[1])}`).reverse().join(' ');
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">`;
+  s += `<polygon points="${band}" fill="#e7eef8"/>`;
+  s += `<line x1="${pad}" x2="${W-pad}" y1="${sy(bs)}" y2="${sy(bs)}" stroke="#b3261e" stroke-dasharray="4 3"/>`;
+  s += `<text x="${W-pad}" y="${sy(bs)-5}" text-anchor="end" font-size="11" fill="#b3261e">Black-Scholes ${bs.toFixed(3)}</text>`;
+  s += `<polyline points="${est.map((e,i)=>`${sx(i)},${sy(e[0])}`).join(' ')}" fill="none" stroke="#1d4e89" stroke-width="2"/>`;
+  est.forEach((e,i) => s += `<circle cx="${sx(i)}" cy="${sy(e[0])}" r="3" fill="#1d4e89"/>`);
+  Ms.forEach((M,i) => { if (i%2===0) s += `<text x="${sx(i)}" y="${H-pad+16}" text-anchor="middle" font-size="10" fill="#6b6f76">${M>=1000?(M/1000)+'k':M}</text>`; });
+  s += `<text x="${W/2}" y="${H-4}" text-anchor="middle" font-size="11" fill="#6b6f76">${T().convX}</text>`;
+  for (let v = Math.ceil(lo); v <= hi; v++) s += `<text x="${pad-6}" y="${sy(v)+4}" text-anchor="end" font-size="10" fill="#6b6f76">${v}</text>`;
+  s += '</svg>';
+  $('conv').innerHTML = s;
+}
+
+// ── 啟動：語言偏好；同一個分頁重新整理時直接回到遊戲 ───────────────
+(async function init(){
+  lang = ls.get('lang') || 'zh';
+  if (location.hash === '#en') lang = 'en'; else if (location.hash === '#zh') lang = 'zh';
+  if (ls.get('showCode') === false) { $('codeToggle').checked = false; document.body.classList.add('nocode'); }
+  applyStatic();
+  const who = ls.get('who');
+  if (who) { $('dept').value = who.dept || ''; $('sid').value = who.sid || ''; $('name').value = who.name || ''; }
+  let s = null; try { s = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch(e){}
+  if (s && s.sid) {
+    try { await enter(s, s.round && s.round.id); return; }
+    catch(e){ try { sessionStorage.removeItem(SKEY); } catch(_){} showLogin(e.message); return; }
+  }
+  showLogin();
+})();
+</script>
+</body>
+</html>

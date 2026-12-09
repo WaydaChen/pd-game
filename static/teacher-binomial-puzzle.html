@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>選擇權定價程式拼圖 — 教師成績</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f6f4ef;--paper:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e3e0d8;--accent:#1d4e89;--bad:#b3261e;--good:#1f7a4d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;line-height:1.5}
+  .wrap{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:24px;font-weight:900;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 18px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  input{font:inherit;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;min-width:0}
+  button,a.btn{font:inherit;font-size:14px;border:1.5px solid var(--ink);background:var(--ink);color:#fff;border-radius:10px;padding:8px 14px;cursor:pointer;text-decoration:none}
+  .ghost{background:#fff !important;color:var(--ink) !important;border-color:var(--line) !important}
+  .link{font-family:ui-monospace,monospace;font-size:14px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;word-break:break-all}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+  .stat .k{font-size:12px;color:var(--muted)} .stat .v{font-size:20px;font-weight:900}
+  .tbl{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px;background:#fff}
+  th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;white-space:nowrap}
+  th{font-size:12px;color:var(--muted);cursor:pointer;user-select:none;position:sticky;top:0;background:#fff}
+  td.n{text-align:right;font-variant-numeric:tabular-nums}
+  .err{color:var(--bad);font-size:13px}
+  .muted{color:var(--muted);font-size:13px}
+  select{font:inherit;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;max-width:100%}
+  .open{display:inline-block;font-size:12px;font-weight:700;color:#1f6b44;background:#e3f3ea;border:1px solid #b9dfc8;border-radius:999px;padding:2px 10px}
+  .cur{font-size:15px;margin:0 0 10px}
+  .yes{color:var(--good);font-weight:700} .no{color:var(--muted)}
+  .part{color:var(--bad);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="gTitle"></h1>
+  <p class="sub">學生選中文 / English，登記系級、學號、姓名後開始。<b>登入就算點名，得 60 分</b>；過關分數 = 100 − 5 × 用掉的提示星星（共 8 顆，最低 60）。過關由伺服器實際執行學生的程式判定。成績分輪次存放，同一輪內以學號為準；「簽到時間」是學生第一次登入這一輪的時間。</p>
+
+  <div class="card">
+    <div class="muted" style="margin-bottom:6px">學生入口（貼給學生或投影）</div>
+    <div class="row"><span class="link" id="stuLink"></span><button class="ghost" id="copyBtn">複製</button><a class="btn ghost" id="openStu" href="#" target="_blank">開啟</a></div>
+  </div>
+
+  <div class="card">
+    <form class="row" id="tokForm">
+      <input id="tok" type="password" placeholder="ADMIN_TOKEN" autocomplete="current-password" style="flex:1;max-width:280px">
+      <button type="submit">載入成績</button>
+      <a class="btn ghost" id="csvBtn" href="#">下載 CSV</a>
+      <label class="muted"><input type="checkbox" id="auto" checked> 每 10 秒自動更新</label>
+    </form>
+    <p class="err" id="err"></p>
+  </div>
+
+  <div class="card" id="roundCard" style="display:none">
+    <p class="cur">目前開放：<b id="curName"></b> <span class="open">學生登入會進這一輪</span></p>
+    <form class="row" id="newForm">
+      <input id="newName" maxlength="40" placeholder="新一輪的名稱，例：財金三A 12/15" style="flex:1;max-width:320px">
+      <button type="submit">開新的一輪</button>
+    </form>
+    <p class="muted" style="margin:6px 0 0">開新的一輪後，新登入的學生都從零開始（提示星星重新給 8 顆）；舊的輪次成績保留，可以在下面切換查看。已經在玩的學生會繼續存在他登入時的那一輪。</p>
+  </div>
+
+  <div class="card" id="out" style="display:none">
+    <div class="row" style="margin-bottom:12px">
+      <span class="muted">查看輪次</span>
+      <select id="roundSel"></select>
+      <button class="ghost" id="reopenBtn" type="button">設為目前開放</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <input id="q" placeholder="搜尋系級 / 學號 / 姓名" style="width:100%;max-width:320px;margin-bottom:10px">
+    <div class="tbl"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+    <p class="muted" style="margin:8px 0 0">「過關」欄紅色 = 已簽到但還沒過關（60 分）。</p>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GAME = location.pathname.indexOf('montecarlo') >= 0 ? 'montecarlo' : 'binomial';
+const API = '/api/binpuzzle/' + GAME;
+const GNAME = GAME === 'montecarlo' ? '🎲 蒙地卡羅選擇權定價拼圖' : '🌳 二元樹選擇權定價拼圖';
+document.title = GNAME.slice(3) + ' — 教師成績';
+$('gTitle').textContent = GNAME + ' · 教師成績';
+const stu = location.origin + '/' + GAME + '-puzzle';
+$('openStu').href = '/' + GAME + '-puzzle';
+$('stuLink').textContent = stu;
+$('copyBtn').onclick = () => navigator.clipboard && navigator.clipboard.writeText(stu);
+
+let rows = [], levels = [], sortKey = 'sid', sortDir = 1, timer = null, rounds = [], current = null, viewing = null;
+try { $('tok').value = sessionStorage.getItem('binpuzzle-admin') || ''; } catch(e){}
+
+function fmt(iso){ try{ return new Date(iso).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return iso;} }
+
+function cols(){
+  const c = [['dept','系級'],['sid','學號'],['name','姓名'],['lang','語言'],['created_at','簽到時間'],
+    ['score','分數',1],['passed','過關'],['hints_used','用掉星星',1],['attempts','檢查次數',1],['updated_at','最後更新']];
+  if (levels.length > 1) levels.forEach(l => c.splice(c.length - 2, 0, ['lv:'+l.id, l.title]));
+  return c;
+}
+function val(r, k){
+  if (k.startsWith('lv:')) { const s = r.levels[k.slice(3)] || {}; return (s.solved ? 1000 : 0) - (s.attempts || 0); }
+  if (k === 'passed') return r.passed ? 1 : 0;
+  return r[k];
+}
+
+function render(){
+  const C = cols();
+  $('head').innerHTML = C.map(([k,l])=>`<th data-k="${k}">${esc(l)}${sortKey===k?(sortDir>0?' ▲':' ▼'):''}</th>`).join('');
+  $('head').querySelectorAll('th').forEach(th=>th.onclick=()=>{ const k=th.dataset.k; sortDir = sortKey===k ? -sortDir : 1; sortKey=k; render(); });
+  const q = $('q').value.trim().toLowerCase();
+  const list = rows.filter(r=>!q || [r.dept,r.sid,r.name].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>{ const x=val(a,sortKey), y=val(b,sortKey); return (typeof x==='number' ? x-y : String(x??'').localeCompare(String(y??''),'zh-Hant'))*sortDir; });
+  $('body').innerHTML = list.map(r=>`<tr>${C.map(([k,,n])=>{
+    let v = esc(r[k]);
+    if (k==='lang') v = r.lang==='en' ? 'English' : '中文';
+    if (k==='passed') v = r.passed ? '<span class="yes">✅ 過關</span>' : '<span class="part">簽到</span>';
+    if (k==='created_at') v = esc(fmt(r.created_at));
+    if (k==='hints_used') v = `${r.hints_used} / ${r.hints_used + r.stars_left}`;
+    if (k==='updated_at') v = esc(fmt(r.updated_at));
+    if (k.startsWith('lv:')) { const s = r.levels[k.slice(3)] || {}; v = `<span class="${s.solved?'yes':'no'}">${s.solved?'✅':'—'}</span> · ${s.attempts||0} · ${s.hints||0}`; }
+    return `<td class="${n?'n':''}">${v}</td>`; }).join('')}</tr>`).join('')
+    || `<tr><td colspan="${C.length}" class="muted">尚無資料</td></tr>`;
+  const n = rows.length, done = rows.filter(r=>r.passed);
+  const avg = n ? rows.reduce((a,r)=>a+r.score,0)/n : 0;
+  $('stats').innerHTML = `<div class="stat"><div class="k">簽到人數</div><div class="v">${n}</div></div>
+    <div class="stat"><div class="k">過關人數</div><div class="v">${done.length}</div></div>
+    <div class="stat"><div class="k">平均分數</div><div class="v">${n?avg.toFixed(1):'—'}</div></div>`;
+}
+
+function renderRounds(){
+  const cur = rounds.find(r=>r.id===current);
+  $('curName').textContent = cur ? cur.name : '—';
+  $('roundSel').innerHTML = rounds.slice().reverse().map(r=>
+    `<option value="${esc(r.id)}" ${r.id===viewing?'selected':''}>${esc(r.name)}（${r.count} 人・${fmt(r.created_at)}）${r.id===current?' ✅ 開放中':''}</option>`).join('');
+  $('reopenBtn').style.display = viewing===current ? 'none' : '';
+  $('roundCard').style.display = '';
+}
+function setRounds(d){
+  const follow = !viewing || viewing===current;
+  rounds = d.rounds; current = d.current;
+  if (follow || !rounds.some(r=>r.id===viewing)) viewing = current;
+  renderRounds();
+}
+async function api(path, body){
+  const res = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : undefined);
+  const d = await res.json();
+  if (!res.ok) throw new Error(d.detail || res.status);
+  return d;
+}
+
+async function load(){
+  const tok = $('tok').value.trim(), t = encodeURIComponent(tok);
+  try {
+    setRounds(await api(API + '/rounds?token=' + t));
+    const v = encodeURIComponent(viewing);
+    $('csvBtn').href = `${API}/export.csv?token=${t}&round=${v}`;
+    const d = await api(`${API}/records?token=${t}&round=${v}`);
+    rows = d.records; levels = d.levels; $('err').textContent = ''; $('out').style.display = '';
+    try { sessionStorage.setItem('binpuzzle-admin', tok); } catch(e){}
+    render();
+  } catch(e){ $('err').textContent = '讀取失敗：' + e.message; }
+}
+function schedule(){ clearInterval(timer); if ($('auto').checked) timer = setInterval(()=>{ if ($('out').style.display==='') load(); }, 10000); }
+$('tokForm').onsubmit = e => { e.preventDefault(); load(); schedule(); };
+$('auto').onchange = schedule;
+$('q').oninput = render;
+$('roundSel').onchange = () => { viewing = $('roundSel').value; rows = []; load(); };
+$('newForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('newName').value.trim();
+  if (!confirm(`開新的一輪「${name || '（未命名）'}」？
+之後登入的學生都會從零開始，舊輪次的成績會保留。`)) return;
+  try { viewing = null; setRounds(await api(API + '/rounds', {token: $('tok').value.trim(), name})); $('newName').value = ''; load(); }
+  catch(err){ $('err').textContent = '開新輪次失敗：' + err.message; }
+};
+$('reopenBtn').onclick = async () => {
+  const r = rounds.find(x=>x.id===viewing);
+  if (!r || !confirm(`把「${r.name}」設為目前開放？
+之後登入的學生會進入這一輪，接著原本的成績。`)) return;
+  try { setRounds(await api(API + '/rounds/current', {token: $('tok').value.trim(), id: viewing})); load(); }
+  catch(err){ $('err').textContent = '切換失敗：' + err.message; }
+};
+if ($('tok').value) { load(); schedule(); }
+</script>
+</body>
+</html>
