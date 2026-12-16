@@ -847,7 +847,7 @@ def export_csv(game: str, token: str = "", round: str = ""):
     head = ["遊戲", "輪次", "系級", "學號", "姓名", "語言", "簽到時間", "分數", "過關", "用掉提示星星", "剩餘提示星星"]
     multi = len(g["levels"]) > 1
     for lid in g["levels"]:
-        t = f"{LEVELS[lid]['title']} " if multi else ""
+        t = f"{LEVELS[lid]['part']} " if multi else ""
         head += [f"{t}檢查次數", f"{t}提示次數", f"{t}過關時間"]
     head += ["最後更新"]
     buf = io.StringIO()
