@@ -38,7 +38,7 @@
 <body>
 <div class="wrap">
   <h1 id="gTitle"></h1>
-  <p class="sub">學生選中文 / English，登記系級、學號、姓名後開始。<b>登入就算點名，得 60 分</b>；過關分數 = 100 − 5 × 用掉的提示星星（共 8 顆，最低 60）。過關由伺服器實際執行學生的程式判定。成績分輪次存放，同一輪內以學號為準；「簽到時間」是學生第一次登入這一輪的時間。</p>
+  <p class="sub" id="ruleTxt">學生選中文 / English，登記系級、學號、姓名後開始。<b>登入就算點名，得 60 分</b>；過關分數 = 100 − 5 × 用掉的提示星星（共 8 顆，最低 60）。過關由伺服器實際執行學生的程式判定。成績分輪次存放，同一輪內以學號為準；「簽到時間」是學生第一次登入這一輪的時間。</p>
 
   <div class="card">
     <div class="muted" style="margin-bottom:6px">學生入口（貼給學生或投影）</div>
@@ -79,14 +79,18 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const GAME = location.pathname.indexOf('montecarlo') >= 0 ? 'montecarlo' : 'binomial';
+const GAME = location.pathname.indexOf('option-pricing') >= 0 ? 'pricing'
+  : location.pathname.indexOf('montecarlo') >= 0 ? 'montecarlo' : 'binomial';
 const API = '/api/binpuzzle/' + GAME;
-const GNAME = GAME === 'montecarlo' ? '🎲 蒙地卡羅選擇權定價拼圖' : '🌳 二元樹選擇權定價拼圖';
+const GNAME = {montecarlo:'🎲 蒙地卡羅選擇權定價拼圖', binomial:'🌳 二元樹選擇權定價拼圖',
+  pricing:'🧩 選擇權定價拼圖（二元樹＋蒙地卡羅）'}[GAME];
+const STU_PATH = GAME === 'pricing' ? '/option-pricing-puzzle' : '/' + GAME + '-puzzle';
 document.title = GNAME.slice(3) + ' — 教師成績';
 $('gTitle').textContent = GNAME + ' · 教師成績';
-const stu = location.origin + '/' + GAME + '-puzzle';
-$('openStu').href = '/' + GAME + '-puzzle';
+const stu = location.origin + STU_PATH;
+$('openStu').href = STU_PATH;
 $('stuLink').textContent = stu;
+if (GAME === 'pricing') $('ruleTxt').insertAdjacentHTML('beforeend', ' <b>合併版有二元樹、蒙地卡羅兩關，兩關都過才算過關</b>，8 顆提示星星兩關共用；表格會分別列出每一關的狀態。');
 $('copyBtn').onclick = () => navigator.clipboard && navigator.clipboard.writeText(stu);
 
 let rows = [], levels = [], sortKey = 'sid', sortDir = 1, timer = null, rounds = [], current = null, viewing = null;
@@ -97,7 +101,7 @@ function fmt(iso){ try{ return new Date(iso).toLocaleString('zh-TW',{month:'nume
 function cols(){
   const c = [['dept','系級'],['sid','學號'],['name','姓名'],['lang','語言'],['created_at','簽到時間'],
     ['score','分數',1],['passed','過關'],['hints_used','用掉星星',1],['attempts','檢查次數',1],['updated_at','最後更新']];
-  if (levels.length > 1) levels.forEach(l => c.splice(c.length - 2, 0, ['lv:'+l.id, l.title]));
+  if (levels.length > 1) levels.forEach(l => c.splice(c.length - 2, 0, ['lv:'+l.id, l.part || l.title]));
   return c;
 }
 function val(r, k){

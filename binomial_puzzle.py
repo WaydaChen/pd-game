@@ -2,7 +2,9 @@
 選擇權定價程式拼圖（雛形）— 兩個獨立的遊戲：
   二元樹  /binomial-puzzle    教師頁 /teacher-binomial-puzzle    成績 data/binpuzzle.json
   蒙地卡羅 /montecarlo-puzzle  教師頁 /teacher-montecarlo-puzzle  成績 data/mcpuzzle.json
-兩個遊戲共用同一個頁面檔與這支程式，各自有輪次、成績、提示星星。
+另有合併版（兩關都在同一個遊戲，兩關都過才算過關）：
+  合併版  /option-pricing-puzzle  教師頁 /teacher-option-pricing-puzzle  成績 data/optpricing.json
+三個遊戲共用同一個頁面檔與這支程式，各自有輪次、成績、提示星星。
 
 學生把程式片段放進固定骨架的空格裡（迴圈骨架鎖定，片段以文字說明為主）。
 批改方式：把學生的排列組成程式，在 server 上用幾組參數實際執行，
@@ -455,6 +457,9 @@ GAMES: Dict[str, dict] = {
                  "csv": "binomial-puzzle-scores.csv"},
     "montecarlo": {"levels": ["m1"], "file": "mcpuzzle.json", "name": "蒙地卡羅選擇權定價拼圖",
                    "csv": "montecarlo-puzzle-scores.csv"},
+    # 合併版：二元樹 + 蒙地卡羅兩關，共用一份輪次、成績與提示星星
+    "pricing": {"levels": ["b2", "m1"], "file": "optpricing.json", "name": "選擇權定價拼圖（二元樹＋蒙地卡羅）",
+                "csv": "option-pricing-puzzle-scores.csv"},
 }
 
 
@@ -600,12 +605,14 @@ def _player(db: dict, ident: Ident, create: bool = True):
 
 @router.get("/binomial-puzzle")
 @router.get("/montecarlo-puzzle")
+@router.get("/option-pricing-puzzle")
 def puzzle_page():
     return FileResponse("static/binomial-puzzle.html")
 
 
 @router.get("/teacher-binomial-puzzle")
 @router.get("/teacher-montecarlo-puzzle")
+@router.get("/teacher-option-pricing-puzzle")
 def teacher_page():
     return FileResponse("static/teacher-binomial-puzzle.html")
 

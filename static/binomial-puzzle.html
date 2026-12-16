@@ -171,8 +171,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (x, d=4) => (x === null || x === undefined) ? '—' : Number(x).toFixed(d);
 
-// ── 哪一個遊戲：同一個頁面檔服務 /binomial-puzzle 和 /montecarlo-puzzle ──
-const GAME = location.pathname.indexOf('montecarlo') >= 0 ? 'montecarlo' : 'binomial';
+// ── 哪一個遊戲：同一個頁面檔服務 /binomial-puzzle、/montecarlo-puzzle 和合併版 /option-pricing-puzzle ──
+const GAME = location.pathname.indexOf('option-pricing') >= 0 ? 'pricing'
+  : location.pathname.indexOf('montecarlo') >= 0 ? 'montecarlo' : 'binomial';
 const API = '/api/binpuzzle/' + GAME;
 const GAME_TX = {
   binomial: {
@@ -182,6 +183,12 @@ const GAME_TX = {
   montecarlo: {
     zh:{title:'🎲 蒙地卡羅選擇權定價拼圖', sub:'把片段放進正確的格子，組出用蒙地卡羅模擬算選擇權價格的程式'},
     en:{title:'🎲 Monte Carlo Option Pricing Puzzle', sub:'Put the pieces in the right slots to build a program that prices an option by Monte Carlo simulation'},
+  },
+  pricing: {
+    zh:{title:'🧩 選擇權定價拼圖', sub:'兩關：先用二元樹、再用蒙地卡羅模擬，組出算同一個選擇權價格的程式。兩關都過才算過關。',
+        bsNote:'期數越多，二元樹就越接近 Black-Scholes。接著點上方的「蒙地卡羅」分頁，用模擬的方法算同一個選擇權。'},
+    en:{title:'🧩 Option Pricing Puzzle', sub:'Two levels: build a program that prices the same option, first with a binomial tree, then by Monte Carlo simulation. Solve both to pass.',
+        bsNote:'The more steps, the closer the binomial tree gets to Black-Scholes. Next, open the Monte Carlo tab above and price the same option by simulation.'},
   },
 };
 document.title = GAME_TX[GAME].zh.title.slice(3) + ' ' + GAME_TX[GAME].en.title.slice(3);
