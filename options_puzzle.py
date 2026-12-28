@@ -14,6 +14,8 @@
       「重新挑戰」：從零開始，按「結束並儲存」後，本輪成績改成這一次的成績。
   - 本輪最高 high_score：本輪成績出現過的最高分（記下當時各關星數 high_best，
     配分改了也能重算）。超過時回傳 new_high，遊戲頁顯示「刷新最高紀錄」。
+  - 百分制 pct（正式成績）：每次儲存算一次「當時成績 ÷ 當時滿分 × 100」，最後取歷次最高
+    （high_pct）。滿分是存檔時配分表的加總，不一定是 100，正規化後才能跨版本比較。
 """
 
 import csv
@@ -216,7 +218,21 @@ def _public(rec: Optional[dict]) -> Optional[dict]:
             "solved", "plays", "created_at", "updated_at", "kv")}
     out["high_score"] = rec.get("high_score", rec.get("score"))
     out["high_at"] = rec.get("high_at", rec.get("updated_at"))
+    out["pct"] = _pct(rec)
     return out
+
+
+def _pct(rec: dict) -> Optional[float]:
+    """百分制正式成績：每次儲存都算一次「當時成績 ÷ 當時滿分 × 100」，取歷次最高（high_pct）。
+    滿分依配分表加總，不一定是 100，所以要正規化後才能跨版本比較。
+    沒有 high_pct 的舊紀錄退回「本輪最高 ÷ 滿分」。"""
+    if rec.get("high_pct") is not None:
+        return rec["high_pct"]
+    mx = rec.get("max_score") or 0
+    if not mx:
+        return None
+    high = rec.get("high_score", rec.get("score")) or 0
+    return round(high * 100 / mx, 1)
 
 
 def _check_identity(dept: str, sid: str, name: str) -> tuple:
@@ -328,6 +344,10 @@ def save(req: SaveReq):
             high_best, high_score, high_at = dict(best), score, now
         else:
             high_score, high_at = prev_high, rec.get("high_at") or rec.get("updated_at") or now
+        # 百分制：每次儲存都算一次（當時成績 ÷ 當時滿分），保留歷次最高
+        pct_now = round(score * 100 / max_score, 1) if max_score else None
+        prev_pct = _pct(rec) if rec else None
+        high_pct = max(p for p in (prev_pct, pct_now) if p is not None) if (prev_pct is not None or pct_now is not None) else None
         new = dict(rec or {"created_at": now, "plays": 1})
         if mode == "replay" and rec:
             new["plays"] = (rec.get("plays") or 1) + 1
@@ -336,6 +356,7 @@ def save(req: SaveReq):
             "best": best, "score": score, "pts": pts, "max_score": max_score,
             "solved": len(best), "updated_at": now,
             "high_best": high_best, "high_score": high_score, "high_at": high_at,
+            "high_pct": high_pct,
             "kv": KEY_VERSION,
         })
         records[sid] = new
@@ -426,12 +447,13 @@ def export_csv(token: str = "", round: str = ""):
     levels = sorted({int(k) for r in recs for k in (r.get("best") or {})})
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["輪次", "系級", "學號", "姓名", "語言", "本輪成績", "本輪最高", "滿分", "過關數", "遊玩次數",
+    w.writerow(["輪次", "系級", "學號", "姓名", "語言", "本輪成績", "本輪最高", "滿分", "百分制", "過關數", "遊玩次數",
                 "首次登記", "最後更新"] + [f"第{i + 1}關" for i in levels])
     for r in recs:
         b = r.get("best") or {}
         w.writerow([rname, r.get("dept"), r.get("sid"), r.get("name"), r.get("lang"),
-                    r.get("score"), r.get("high_score", r.get("score")), r.get("max_score"), r.get("solved"), r.get("plays"),
+                    r.get("score"), r.get("high_score", r.get("score")), r.get("max_score"), _pct(r),
+                    r.get("solved"), r.get("plays"),
                     r.get("created_at"), r.get("updated_at")]
                    + [b.get(str(i), "") for i in levels])
     data = "﻿" + buf.getvalue()  # BOM 讓 Excel 正確顯示中文
